@@ -24,7 +24,7 @@ from soar_sdk.exceptions import ActionFailure
 from soar_sdk.logging import getLogger
 from soar_sdk.params import Param, Params
 from ..asset import Asset
-from ..helper import integer_value, misp_client, output, positive_int, request
+from ..helper import integer_value, misp_client, positive_int, request
 
 logger = getLogger()
 
@@ -439,9 +439,4 @@ def run_query(params: RunQueryParams, soar: SOARClient, asset: Asset):
             for row in rows
         ]
         return QueryEventRows(rows=event_rows)
-    return [
-        output(
-            RunQueryOutput,
-            {"Attribute": rows, "attribute_count": str(len(rows))},
-        )
-    ]
+    return [RunQueryOutput(Attribute=rows, attribute_count=str(len(rows)))]

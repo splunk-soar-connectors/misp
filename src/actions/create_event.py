@@ -15,7 +15,7 @@ from soar_sdk.abstract import SOARClient
 from soar_sdk.action_results import ActionOutput, ActionResult, OutputField
 from soar_sdk.params import Param, Params
 from ..asset import Asset
-from ..helper import add_iocs, add_tags, output, request
+from ..helper import add_iocs, add_tags, request
 
 
 class CreateEventParams(Params):
@@ -61,28 +61,26 @@ class CreateEventParams(Params):
         cef_types=["ip", "ipv6"],
         allow_list=True,
     )
+    # SOAR's domain/email/URL CEF validators run before list normalization and reject
+    # empty list entries. add_iocs validates the remaining nonempty values.
     domains: str | None = Param(
         description="Domains to be added as attributes",
         primary=True,
-        cef_types=["domain"],
         allow_list=True,
     )
     source_emails: str | None = Param(
         description="Source email addresses to be added as attributes",
         primary=True,
-        cef_types=["email"],
         allow_list=True,
     )
     dest_emails: str | None = Param(
         description="Destination email addresses to be added as attributes",
         primary=True,
-        cef_types=["email"],
         allow_list=True,
     )
     urls: str | None = Param(
         description="URLs to be added as attributes",
         primary=True,
-        cef_types=["url"],
         allow_list=True,
     )
     tags: str | None = Param(description="Comma separated list of tags")
@@ -205,6 +203,7 @@ def create_event(params: CreateEventParams, soar: SOARClient, asset: Asset):
     event = dict(event)
     # The legacy table selects data.0.id for the event and data.*.id for attributes.
     event_output = {**event, "created_event_id": str(event_id)}
+    event_output.setdefault("attribute_count", "0")
     # MISP defines these event fields as strings even when their values are numeric.
     for field in (
         "id",
@@ -267,8 +266,8 @@ def create_event(params: CreateEventParams, soar: SOARClient, asset: Asset):
         )
     )
     soar.set_message(message)
-    return [output(CreateEventRow, event_output)] + [
-        output(CreateAttributeRow, attribute) for attribute in attributes
+    return [CreateEventRow(**event_output)] + [
+        CreateAttributeRow(**attribute) for attribute in attributes
     ]
 
 

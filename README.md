@@ -41,6 +41,10 @@ MISP uses the following integer values for event fields:
 
 ### Attribute Input
 
+For IOC list inputs, empty entries between separators are discarded before the connector validates
+the remaining values. Domain, email, and URL inputs omit SOAR's CEF validator because it runs before
+normalization and rejects empty entries; the connector validates those values after splitting.
+
 For **create event** and **update event**, the `json` parameter accepts either a mapping of MISP
 attribute types to values or a list of attribute objects containing `type` and `value`. Values may
 be strings or lists. A comma-separated string is split into multiple values; pass a JSON list when
@@ -128,10 +132,10 @@ PARAMETER | REQUIRED | DESCRIPTION | TYPE | CONTAINS
 **to_ids** | optional | Set 'to_IDS' flag=True in MISP | boolean | |
 **source_ips** | optional | Source IPs to be added as attributes | string | `ip` `ipv6` |
 **dest_ips** | optional | Destination IPs to be added as attributes | string | `ip` `ipv6` |
-**domains** | optional | Domains to be added as attributes | string | `domain` |
-**source_emails** | optional | Source email addresses to be added as attributes | string | `email` |
-**dest_emails** | optional | Destination email addresses to be added as attributes | string | `email` |
-**urls** | optional | URLs to be added as attributes | string | `url` |
+**domains** | optional | Domains to be added as attributes | string | |
+**source_emails** | optional | Source email addresses to be added as attributes | string | |
+**dest_emails** | optional | Destination email addresses to be added as attributes | string | |
+**urls** | optional | URLs to be added as attributes | string | |
 **tags** | optional | Comma separated list of tags (append to existing tags default) | string | |
 **replace_tags** | optional | Replace tags with new provided tags | boolean | |
 **json** | optional | JSON key value list of attributes | string | |
@@ -146,10 +150,10 @@ action_result.parameter.event_id | numeric | `misp event id` | |
 action_result.parameter.to_ids | boolean | | |
 action_result.parameter.source_ips | string | `ip` `ipv6` | |
 action_result.parameter.dest_ips | string | `ip` `ipv6` | |
-action_result.parameter.domains | string | `domain` | |
-action_result.parameter.source_emails | string | `email` | |
-action_result.parameter.dest_emails | string | `email` | |
-action_result.parameter.urls | string | `url` | |
+action_result.parameter.domains | string | | |
+action_result.parameter.source_emails | string | | |
+action_result.parameter.dest_emails | string | | |
+action_result.parameter.urls | string | | |
 action_result.parameter.tags | string | | |
 action_result.parameter.replace_tags | boolean | | |
 action_result.parameter.json | string | | |
@@ -195,10 +199,10 @@ PARAMETER | REQUIRED | DESCRIPTION | TYPE | CONTAINS
 **to_ids** | optional | Set 'to_IDS' flag=True in MISP | boolean | |
 **source_ips** | optional | Source IPs to be added as attributes | string | `ip` `ipv6` |
 **dest_ips** | optional | Destination IPs to be added as attributes | string | `ip` `ipv6` |
-**domains** | optional | Domains to be added as attributes | string | `domain` |
-**source_emails** | optional | Source email addresses to be added as attributes | string | `email` |
-**dest_emails** | optional | Destination email addresses to be added as attributes | string | `email` |
-**urls** | optional | URLs to be added as attributes | string | `url` |
+**domains** | optional | Domains to be added as attributes | string | |
+**source_emails** | optional | Source email addresses to be added as attributes | string | |
+**dest_emails** | optional | Destination email addresses to be added as attributes | string | |
+**urls** | optional | URLs to be added as attributes | string | |
 **tags** | optional | Comma separated list of tags | string | |
 **json** | optional | JSON key value list of attributes | string | |
 
@@ -216,10 +220,10 @@ action_result.parameter.add_attributes | boolean | | |
 action_result.parameter.to_ids | boolean | | |
 action_result.parameter.source_ips | string | `ip` `ipv6` | |
 action_result.parameter.dest_ips | string | `ip` `ipv6` | |
-action_result.parameter.domains | string | `domain` | |
-action_result.parameter.source_emails | string | `email` | |
-action_result.parameter.dest_emails | string | `email` | |
-action_result.parameter.urls | string | `url` | |
+action_result.parameter.domains | string | | |
+action_result.parameter.source_emails | string | | |
+action_result.parameter.dest_emails | string | | |
+action_result.parameter.urls | string | | |
 action_result.parameter.tags | string | | |
 action_result.parameter.json | string | | |
 action_result.data.\*.created_event_id | string | `misp event id` | |

@@ -13,10 +13,12 @@
 # limitations under the License.
 """Cover IOC list metadata, IPv6 support, and validation inside SDK actions."""
 
+import json
 from importlib import import_module
 from unittest.mock import Mock
 
 import pytest
+from pymisp import MISPEvent
 from soar_sdk.exceptions import ActionFailure
 
 from src import helper
@@ -42,6 +44,8 @@ def test_manifest_declares_ioc_lists_and_both_ip_versions(params_class):
         assert fields[field]["data_type"] == "string"
     for field in ("source_ips", "dest_ips"):
         assert fields[field]["contains"] == ["ip", "ipv6"]
+    for field in ("domains", "source_emails", "dest_emails", "urls"):
+        assert "contains" not in fields[field]
 
 
 @pytest.fixture
@@ -69,6 +73,44 @@ def attribute_requests(monkeypatch):
         monkeypatch.setattr(
             import_module(f"src.actions.{module_name}"), "request", request
         )
+
+    class FakeMISP:
+        def get_event(self, *, event, pythonify):
+            assert event == 42
+            assert pythonify is True
+            result = MISPEvent()
+            result.load(
+                {
+                    "id": "42",
+                    "info": "Example",
+                    "uuid": event_uuid,
+                    "Attribute": [],
+                }
+            )
+            return result
+
+        def update_event(self, candidate, *, pythonify):
+            assert pythonify is True
+            event_data = json.loads(candidate.to_json())
+            row = event_data["Attribute"][-1]
+            submitted.append(row.copy())
+            row.update(
+                id=str(len(submitted)),
+                event_id="42",
+                distribution="5",
+                object_id="0",
+                sharing_group_id="0",
+                timestamp="1",
+            )
+            result = MISPEvent()
+            result.load(event_data)
+            return result
+
+    monkeypatch.setattr(
+        import_module("src.actions.add_attributes"),
+        "pymisp_client",
+        lambda _asset: FakeMISP(),
+    )
     return submitted
 
 
@@ -92,12 +134,17 @@ VALID_CASES = [
     for field in ("source_ips", "dest_ips")
     for value, expected in IP_CASES
 ] + [
+    ("domains", ",,,,,example.com", ["example.com"]),
+    ("domains", ",,,,www.test99.com", ["www.test99.com"]),
     ("urls", ",,,,,https://example.com", ["https://example.com"]),
+    ("urls", ",,,,,,https://www.google.com", ["https://www.google.com"]),
     (
         "urls",
         ",,,,,https://example.com,,,,https://example.org",
         ["https://example.com", "https://example.org"],
     ),
+    ("source_emails", ",,,,abcd1@test.com", ["abcd1@test.com"]),
+    ("dest_emails", ",,,,abcd1@test.com", ["abcd1@test.com"]),
     ("source_emails", ",\t".join(EMAILS), EMAILS),
     ("dest_emails", ",\t".join(EMAILS), EMAILS),
 ]

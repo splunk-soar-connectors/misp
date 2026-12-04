@@ -11,13 +11,22 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
+import json
+
 from pydantic import Field
 from soar_sdk.abstract import SOARClient
 from soar_sdk.action_results import ActionOutput, ActionResult, OutputField
 from soar_sdk.exceptions import ActionFailure
 from soar_sdk.params import Param, Params
 from ..asset import Asset
-from ..helper import add_iocs, add_tags, output, positive_int, request, split_values
+from ..helper import (
+    add_iocs,
+    add_tags,
+    positive_int,
+    pymisp_client,
+    request,
+    split_values,
+)
 
 
 class UpdateEventParams(Params):
@@ -41,28 +50,26 @@ class UpdateEventParams(Params):
         cef_types=["ip", "ipv6"],
         allow_list=True,
     )
+    # SOAR's domain/email/URL CEF validators run before list normalization and reject
+    # empty list entries. add_iocs validates the remaining nonempty values.
     domains: str | None = Param(
         description="Domains to be added as attributes",
         primary=True,
-        cef_types=["domain"],
         allow_list=True,
     )
     source_emails: str | None = Param(
         description="Source email addresses to be added as attributes",
         primary=True,
-        cef_types=["email"],
         allow_list=True,
     )
     dest_emails: str | None = Param(
         description="Destination email addresses to be added as attributes",
         primary=True,
-        cef_types=["email"],
         allow_list=True,
     )
     urls: str | None = Param(
         description="URLs to be added as attributes",
         primary=True,
-        cef_types=["url"],
         allow_list=True,
     )
     tags: str | None = Param(
@@ -122,8 +129,18 @@ def add_attributes(
     if params.replace_tags and params.tags and not has_tags:
         raise ActionFailure("Please provide at least one replacement tag")
 
-    event = request(asset, "GET", f"/events/view/{event_id}")
-    event_data = event.get("Event", event)
+    try:
+        misp = pymisp_client(asset)
+        event = misp.get_event(event=event_id, pythonify=True)
+        if isinstance(event, dict):
+            if event.get("errors"):
+                raise RuntimeError(f"MISP error: {event['errors']}")
+            raise RuntimeError(f"MISP returned an unexpected event response: {event}")
+        event_data = json.loads(event.to_json())
+    except Exception as exc:
+        raise ActionFailure(
+            f"Failed to get event for adding attributes: {exc}"
+        ) from exc
     event_identifier = event_data.get("uuid") or event_id
     existing_ids = {
         str(attribute["id"])
@@ -133,7 +150,12 @@ def add_attributes(
     attribute_errors = []
     try:
         attributes = add_iocs(
-            asset, event_id, params, event=event, errors=attribute_errors
+            asset,
+            event_id,
+            params,
+            event=event_data,
+            misp=misp,
+            errors=attribute_errors,
         )
     except ActionFailure as exc:
         raise ActionFailure(
@@ -196,8 +218,8 @@ def add_attributes(
     soar.set_summary(summary)
     soar.set_message(message)
     if attributes:
-        return [output(UpdateEventOutput, row) for row in attributes]
-    return [output(UpdateEventOutput, {"event_id": str(event_id)})]
+        return [UpdateEventOutput(**row) for row in attributes]
+    return [UpdateEventOutput(event_id=str(event_id))]
 
 
 def _partial_failure(

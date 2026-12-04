@@ -31,6 +31,10 @@ MISP uses the following integer values for event fields:
 
 ### Attribute Input
 
+For IOC list inputs, empty entries between separators are discarded before the connector validates
+the remaining values. Domain, email, and URL inputs omit SOAR's CEF validator because it runs before
+normalization and rejects empty entries; the connector validates those values after splitting.
+
 For **create event** and **update event**, the `json` parameter accepts either a mapping of MISP
 attribute types to values or a list of attribute objects containing `type` and `value`. Values may
 be strings or lists. A comma-separated string is split into multiple values; pass a JSON list when

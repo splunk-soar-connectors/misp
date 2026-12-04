@@ -21,7 +21,7 @@ from unittest.mock import Mock
 
 import httpx2
 import pytest
-from pymisp import MISPAttribute
+from pymisp import MISPAttribute, MISPEvent
 from soar_sdk.action_results import ActionResult
 from soar_sdk.auth import StaticTokenAuth
 from soar_sdk.exceptions import ActionFailure
@@ -35,7 +35,7 @@ EVENT_UUID = "11111111-1111-4111-8111-111111111111"
 
 
 @pytest.fixture
-def misp_server(monkeypatch):
+def misp_server(monkeypatch, asset):
     """Model 2.4.140: an event edit can succeed without saving a new duplicate."""
     event = {
         "id": "42",
@@ -117,6 +117,38 @@ def misp_server(monkeypatch):
         lambda _asset: httpx2.Client(
             transport=transport, auth=StaticTokenAuth(_asset.api_key, token_type="")
         ),
+    )
+
+    class FakePyMISP:
+        """Route PyMISP event calls through the fixture's HTTPX transport."""
+
+        def get_event(self, *, event, pythonify):
+            assert pythonify is True
+            response = helper.request(
+                asset=asset,
+                method="GET",
+                endpoint=f"/events/view/{event}",
+            )
+            result = MISPEvent()
+            result.load(response.get("Event", response))
+            return result
+
+        def update_event(self, candidate, *, pythonify):
+            assert pythonify is True
+            response = helper.request(
+                asset=asset,
+                method="POST",
+                endpoint=f"/events/edit/{candidate.uuid}",
+                payload=json.loads(candidate.to_json()),
+            )
+            result = MISPEvent()
+            result.load(response.get("Event", response))
+            return result
+
+    monkeypatch.setattr(
+        import_module("src.actions.add_attributes"),
+        "pymisp_client",
+        lambda _asset: FakePyMISP(),
     )
     return event, requests
 
@@ -451,6 +483,20 @@ def test_create_uses_legacy_event_and_tag_endpoints(misp_server, asset):
         "tag": "new",
         "local": False,
     }
+
+
+def test_create_preserves_event_id_when_attribute_count(misp_server, asset):
+    event, _requests = misp_server
+    event.pop("attribute_count")
+    module = import_module("src.actions.create_event")
+
+    rows = module.create_event(
+        module.CreateEventParams(info="Example", add_attributes=False), Mock(), asset
+    )
+
+    assert rows[0].id == "42"
+    assert rows[0].created_event_id == "42"
+    assert rows[0].attribute_count == "0"
 
 
 @pytest.mark.parametrize(

@@ -134,7 +134,9 @@ def test_partial_create_retains_event_id_column(monkeypatch, failure_stage):
     )
 
     assert result.get_status() is False
-    assert result.get_data() == [dict(event, created_event_id="42")]
+    assert result.get_data() == [
+        dict(event, created_event_id="42", attribute_count="0")
+    ]
     assert result.get_summary()["created_event_id"] == 42
     assert result.get_summary()["message"] == "Event created with id: 42"
     assert "denied" in result.get_message()

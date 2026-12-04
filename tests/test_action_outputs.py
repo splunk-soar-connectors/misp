@@ -24,7 +24,6 @@ from soar_sdk.app import App
 from src.actions.add_attributes import UpdateEventOutput
 from src.actions.create_event import CreateAttributeRow, CreateEventRow
 from src.actions.run_query import RunQueryOutput
-from src.helper import output
 
 
 @pytest.mark.parametrize(
@@ -73,7 +72,7 @@ def test_vendor_outputs_serialize_through_sdk(output_model, payload):
     expected = json.loads(json.dumps(payload))
     manager = Mock()
 
-    success = App._adapt_action_result([output(output_model, payload)], manager)
+    success = App._adapt_action_result([output_model(**payload)], manager)
 
     assert success is True
     result = manager.add_result.call_args.args[0]
@@ -136,7 +135,7 @@ def test_update_event_serializes_flags_as_booleans(flag, expected):
         "to_ids": flag,
     }
 
-    result = output(UpdateEventOutput, row).model_dump(exclude_unset=True)
+    result = UpdateEventOutput(**row).model_dump(exclude_unset=True)
 
     assert result["deleted"] is expected
     assert result["disable_correlation"] is expected
@@ -145,9 +144,7 @@ def test_update_event_serializes_flags_as_booleans(flag, expected):
 
 def test_tag_only_update_keeps_existing_result_keys():
     manager = Mock()
-    assert App._adapt_action_result(
-        [output(UpdateEventOutput, {"event_id": "2020"})], manager
-    )
+    assert App._adapt_action_result([UpdateEventOutput(event_id="2020")], manager)
     assert manager.add_result.call_args.args[0].get_data() == [
         {
             "id": None,
@@ -195,4 +192,4 @@ def test_tag_only_update_keeps_existing_result_keys():
 )
 def test_fixed_output_rejects_invalid_known_fields(model, row, field):
     with pytest.raises(ValidationError, match=field):
-        output(model, row)
+        model(**row)

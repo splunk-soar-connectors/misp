@@ -85,13 +85,15 @@ def request(
     return body
 
 
-def output(model, payload):
-    """Build an SDK output while retaining the source connector's JSON shape."""
-    if isinstance(payload, dict) and isinstance(payload.get("response"), dict):
-        payload = payload["response"]
-    if not isinstance(payload, dict):
-        payload = {"result": payload}
-    return model(**payload)
+def pymisp_client(asset):
+    """Create PyMISP's native session for legacy event read and update calls."""
+    from pymisp import PyMISP
+
+    return PyMISP(
+        asset.base_url.rstrip("/"),
+        asset.api_key,
+        ssl=asset.verify_server_cert,
+    )
 
 
 def split_values(value):
@@ -121,7 +123,9 @@ def positive_int(value, field_name):
     return numeric
 
 
-def add_iocs(asset, event_id, params, *, event, confirmed_rows=None, errors=None):
+def add_iocs(
+    asset, event_id, params, *, event, misp=None, confirmed_rows=None, errors=None
+):
     """Append attributes, collecting definite JSON row rejections when requested."""
     from soar_sdk.shims.phantom import utils as phantom_utils
 
@@ -161,12 +165,29 @@ def add_iocs(asset, event_id, params, *, event, confirmed_rows=None, errors=None
                     return
                 raise attribute_failure(str(exc)) from exc
             try:
-                response = request(
-                    asset,
-                    "POST",
-                    f"/events/edit/{candidate.uuid}",
-                    payload=json.loads(candidate.to_json()),
-                )
+                if misp is None:
+                    response = request(
+                        asset,
+                        "POST",
+                        f"/events/edit/{candidate.uuid}",
+                        payload=json.loads(candidate.to_json()),
+                    )
+                    updated_event = MISPEvent()
+                    updated_event.load(response)
+                else:
+                    updated_event = misp.update_event(candidate, pythonify=True)
+                    if isinstance(updated_event, dict):
+                        if updated_event.get("errors"):
+                            raise RuntimeError(f"MISP error: {updated_event['errors']}")
+                        if updated_event.get("saved") is False:
+                            raise RuntimeError(
+                                "MISP did not save the requested change: "
+                                f"{updated_event.get('message') or updated_event}"
+                            )
+                        raise RuntimeError(
+                            "MISP returned an unexpected event response: "
+                            f"{updated_event}"
+                        )
             except RuntimeError as exc:
                 message = str(exc)
                 rejected = message.startswith(
@@ -181,8 +202,6 @@ def add_iocs(asset, event_id, params, *, event, confirmed_rows=None, errors=None
                     errors.append(message)
                     return
                 raise
-            updated_event = MISPEvent()
-            updated_event.load(response)
             if str(updated_event.id) != str(event_id):
                 raise ValueError(
                     "MISP returned an unexpected event ID after updating attributes"
