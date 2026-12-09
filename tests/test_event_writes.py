@@ -11,7 +11,7 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-"""Exercise legacy event-edit writes through SDK-authenticated HTTP requests."""
+"""Exercise legacy PyMISP event writes through a mocked MISP server."""
 
 import copy
 import json
@@ -120,7 +120,19 @@ def misp_server(monkeypatch, asset):
     )
 
     class FakePyMISP:
-        """Route PyMISP event calls through the fixture's HTTPX transport."""
+        """Route PyMISP event and tag calls through the fixture's HTTPX transport."""
+
+        def add_event(self, candidate, *, pythonify):
+            assert pythonify is True
+            response = helper.request(
+                asset,
+                "POST",
+                "/events/add",
+                payload={"Event": json.loads(candidate.to_json())},
+            )
+            result = MISPEvent()
+            result.load(response.get("Event", response))
+            return result
 
         def get_event(self, *, event, pythonify):
             assert pythonify is True
@@ -145,8 +157,25 @@ def misp_server(monkeypatch, asset):
             result.load(response.get("Event", response))
             return result
 
+        def tag(self, event_identifier, tag, *, local):
+            return helper.request(
+                asset,
+                "POST",
+                "/tags/attachTagToObject",
+                payload={
+                    "uuid": str(event_identifier),
+                    "tag": tag,
+                    "local": local,
+                },
+            )
+
     monkeypatch.setattr(
         import_module("src.actions.add_attributes"),
+        "pymisp_client",
+        lambda _asset: FakePyMISP(),
+    )
+    monkeypatch.setattr(
+        import_module("src.actions.create_event"),
         "pymisp_client",
         lambda _asset: FakePyMISP(),
     )
@@ -451,7 +480,7 @@ def test_update_does_not_suppress_tag_permission_errors(
         assert "Insufficient privileges" in result.get_message()
         assert result.get_data()[0]["value"] == "saved"
     else:
-        with pytest.raises(RuntimeError, match="HTTP 403.*Insufficient privileges"):
+        with pytest.raises(RuntimeError, match=r"HTTP 403.*Insufficient privileges"):
             module.add_attributes(params, Mock(), asset)
 
 
@@ -496,7 +525,11 @@ def test_create_preserves_event_id_when_attribute_count(misp_server, asset):
 
     assert rows[0].id == "42"
     assert rows[0].created_event_id == "42"
-    assert rows[0].attribute_count == "0"
+    manager = Mock()
+    assert app._adapt_action_result(rows, manager)
+    data = manager.add_result.call_args.args[0].get_data()
+    assert len(data) == 1
+    assert "attribute_count" not in data[0]
 
 
 @pytest.mark.parametrize(
@@ -547,7 +580,7 @@ def test_create_keeps_event_snapshot_serializable(
     }
     assert data[0]["published"] is False
     assert data[0]["created_event_id"] == "42"
-    assert data[0]["Attribute"] == []
+    assert data[0].get("Attribute", []) == []
     assert event["Attribute"][0]["value"] == "saved"
     if succeeded:
         assert data[1]["value"] == "saved"

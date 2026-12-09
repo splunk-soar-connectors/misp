@@ -100,7 +100,9 @@ def test_create_event_column_preserves_ids_and_vendor_rows(monkeypatch, add_attr
             "value": "192.0.2.2",
         },
     ]
-    monkeypatch.setattr(module, "request", Mock(return_value={"Event": event}))
+    misp = Mock()
+    misp.add_event.return_value = {"Event": event}
+    monkeypatch.setattr(module, "pymisp_client", Mock(return_value=misp))
     monkeypatch.setattr(module, "add_tags", Mock())
     monkeypatch.setattr(module, "add_iocs", Mock(return_value=attributes))
 
@@ -124,7 +126,9 @@ def test_create_event_column_preserves_ids_and_vendor_rows(monkeypatch, add_attr
 def test_partial_create_retains_event_id_column(monkeypatch, failure_stage):
     module = import_module("src.actions.create_event")
     event = {"id": "42", "info": "Example"}
-    monkeypatch.setattr(module, "request", Mock(return_value={"Event": event}))
+    misp = Mock()
+    misp.add_event.return_value = {"Event": event}
+    monkeypatch.setattr(module, "pymisp_client", Mock(return_value=misp))
     monkeypatch.setattr(module, "add_tags", Mock())
     monkeypatch.setattr(module, "add_iocs", Mock())
     monkeypatch.setattr(module, failure_stage, Mock(side_effect=RuntimeError("denied")))
@@ -134,9 +138,7 @@ def test_partial_create_retains_event_id_column(monkeypatch, failure_stage):
     )
 
     assert result.get_status() is False
-    assert result.get_data() == [
-        dict(event, created_event_id="42", attribute_count="0")
-    ]
+    assert result.get_data() == [dict(event, created_event_id="42")]
     assert result.get_summary()["created_event_id"] == 42
     assert result.get_summary()["message"] == "Event created with id: 42"
     assert "denied" in result.get_message()

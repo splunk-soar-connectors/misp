@@ -20,14 +20,15 @@ import json
 import re
 from copy import deepcopy
 
+import httpx2
+from pymisp import MISPEvent, PyMISP
+from soar_sdk.auth import StaticTokenAuth
 from soar_sdk.exceptions import ActionFailure
+from soar_sdk.shims.phantom import utils as phantom_utils
 
 
 def misp_client(asset, *, verify_ssl: bool | None = None, timeout: float | None = None):
     """Build an HTTP client using the SDK's static-token auth handler."""
-    import httpx2
-    from soar_sdk.auth import StaticTokenAuth
-
     return httpx2.Client(
         auth=StaticTokenAuth(asset.api_key, token_type=""),
         verify=asset.verify_server_cert if verify_ssl is None else verify_ssl,
@@ -87,8 +88,6 @@ def request(
 
 def pymisp_client(asset):
     """Create PyMISP's native session for legacy event read and update calls."""
-    from pymisp import PyMISP
-
     return PyMISP(
         asset.base_url.rstrip("/"),
         asset.api_key,
@@ -127,8 +126,6 @@ def add_iocs(
     asset, event_id, params, *, event, misp=None, confirmed_rows=None, errors=None
 ):
     """Append attributes, collecting definite JSON row rejections when requested."""
-    from soar_sdk.shims.phantom import utils as phantom_utils
-
     mapping = (
         ("source_ips", "ip-src", "ip"),
         ("dest_ips", "ip-dst", "ip"),
@@ -137,6 +134,7 @@ def add_iocs(
         ("dest_emails", "email-dst", "email"),
         ("source_emails", "email-src", "email"),
     )
+    json_aliases = {key: attribute_type for key, attribute_type, _ in mapping}
     to_ids = bool(getattr(params, "to_ids", False))
     saved_rows = None
     current_event = None
@@ -147,8 +145,6 @@ def add_iocs(
         return ActionFailure(message)
 
     def submit_row(row, *, collect_rejection=False):
-        from pymisp import MISPEvent
-
         nonlocal current_event, saved_rows
         try:
             candidate = MISPEvent()
@@ -243,7 +239,9 @@ def add_iocs(
             for row in parsed:
                 submit_row(row, collect_rejection=True)
         elif isinstance(parsed, dict):
-            for attribute_type, raw_values in parsed.items():
+            for json_key, raw_values in parsed.items():
+                # Preserve the legacy JSON aliases used by the named IOC inputs.
+                attribute_type = json_aliases.get(json_key, json_key)
                 values = (
                     raw_values
                     if isinstance(raw_values, list)
@@ -271,7 +269,9 @@ def _valid_ip(value):
     return True
 
 
-def add_tags(asset, event_identifier, value, *, existing_tags=(), event_id=None):
+def add_tags(
+    asset, event_identifier, value, *, existing_tags=(), event_id=None, misp=None
+):
     """Attach each requested global tag once, preserving existing associations."""
     attached = set()
     for tag in existing_tags:
@@ -300,12 +300,21 @@ def add_tags(asset, event_identifier, value, *, existing_tags=(), event_id=None)
     for tag in requested_tags:
         if tag in attached:
             continue
-        request(
-            asset,
-            "POST",
-            "/tags/attachTagToObject",
-            payload={"uuid": str(event_identifier), "tag": tag, "local": False},
-        )
+        if misp is None:
+            response = request(
+                asset,
+                "POST",
+                "/tags/attachTagToObject",
+                payload={"uuid": str(event_identifier), "tag": tag, "local": False},
+            )
+        else:
+            response = misp.tag(str(event_identifier), tag, local=False)
+            if isinstance(response, dict) and response.get("errors"):
+                raise RuntimeError(f"MISP error: {response['errors']}")
+            if isinstance(response, dict) and response.get("saved") is False:
+                raise RuntimeError(
+                    f"MISP did not save the tag: {response.get('message') or response}"
+                )
         attached.add(tag)
 
     if local_conflicts:

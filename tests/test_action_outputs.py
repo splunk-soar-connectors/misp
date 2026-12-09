@@ -79,16 +79,12 @@ def test_vendor_outputs_serialize_through_sdk(output_model, payload):
     assert json.loads(json.dumps(result.get_data())) == [expected]
 
 
-@pytest.mark.parametrize(
-    "event_rows",
-    [
-        [{"Event": {"id": "2020", "Object": [{"custom": {"value": "test"}}]}}],
-        [],
-    ],
-    ids=["events", "empty"],
-)
-def test_query_event_list_preserves_legacy_nesting(monkeypatch, event_rows):
+def test_query_event_list_returns_one_typed_row_per_event(monkeypatch):
     module = import_module("src.actions.run_query")
+    event_rows = [
+        {"Event": {"id": "2020", "Object": [{"custom": {"value": "test"}}]}},
+        {"id": "2021"},
+    ]
     monkeypatch.setattr(
         module, "_request_query_page", Mock(side_effect=[{"response": event_rows}, []])
     )
@@ -97,15 +93,18 @@ def test_query_event_list_preserves_legacy_nesting(monkeypatch, event_rows):
         module.RunQueryParams(controller="events"), Mock(), Mock()
     )
 
+    assert all(isinstance(row, module.RunQueryOutput) for row in result)
     assert App._adapt_action_result(result, manager)
     data = manager.add_result.call_args.args[0].get_data()
-    assert json.loads(json.dumps(data)) == [event_rows]
+    expected = [row if "Event" in row else {"Event": row} for row in event_rows]
+    assert json.loads(json.dumps(data)) == expected
 
 
-def test_query_manifest_preserves_legacy_event_datapaths():
+def test_query_manifest_uses_one_event_row_per_data_item():
     paths = {field["data_path"] for field in RunQueryOutput._to_json_schema()}
-    event_prefix = "action_result.data.*.*.Event."
+    event_prefix = "action_result.data.*.Event."
     assert sum(path.startswith(event_prefix) for path in paths) == 103
+    assert "action_result.data.*.Object.id" in paths
     assert {
         f"{event_prefix}{path}"
         for path in (
@@ -122,11 +121,11 @@ def test_query_manifest_preserves_legacy_event_datapaths():
 
 
 @pytest.mark.parametrize(
-    ("flag", "expected"),
-    [(False, False), (0, False), ("0", False), (True, True), (1, True), ("1", True)],
+    "flag",
+    [False, 0, "0", True, 1, "1"],
     ids=["false", "zero", "zero-string", "true", "one", "one-string"],
 )
-def test_update_event_serializes_flags_as_booleans(flag, expected):
+def test_update_event_preserves_raw_flag_values(flag):
     row = {
         "id": "123",
         "event_id": "2020",
@@ -137,45 +136,44 @@ def test_update_event_serializes_flags_as_booleans(flag, expected):
 
     result = UpdateEventOutput(**row).model_dump(exclude_unset=True)
 
-    assert result["deleted"] is expected
-    assert result["disable_correlation"] is expected
-    assert result["to_ids"] is expected
+    assert result["deleted"] == flag
+    assert result["disable_correlation"] == flag
+    assert result["to_ids"] == flag
+
+
+def test_update_event_optional_outputs_have_schema_metadata_and_omit_none():
+    output = UpdateEventOutput(event_id="2020")
+    result = output.model_dump()
+    schema = {
+        field["data_path"].rsplit(".", 1)[-1]: field
+        for field in UpdateEventOutput._to_json_schema()
+    }
+
+    for field in ("comment", "deleted", "disable_correlation", "to_ids"):
+        assert field not in result
+        assert field in schema
+        assert schema[field].get("example_values")
 
 
 def test_tag_only_update_keeps_existing_result_keys():
     manager = Mock()
     assert App._adapt_action_result([UpdateEventOutput(event_id="2020")], manager)
-    assert manager.add_result.call_args.args[0].get_data() == [
-        {
-            "id": None,
-            "value": None,
-            "event_id": "2020",
-            "category": None,
-            "distribution": None,
-            "object_id": None,
-            "sharing_group_id": None,
-            "timestamp": None,
-            "type": None,
-            "uuid": None,
-        }
-    ]
+    assert manager.add_result.call_args.args[0].get_data() == [{"event_id": "2020"}]
+
+
+def test_update_event_output_preserves_dynamic_misp_fields():
+    row = {
+        "event_id": "2020",
+        "value": "192.0.2.1",
+        "custom_misp_field": "custom value",
+    }
+
+    assert UpdateEventOutput(**row).model_dump() == row
 
 
 @pytest.mark.parametrize(
     ("model", "row", "field"),
     [
-        (
-            CreateEventRow,
-            {
-                "created_event_id": "42",
-                "id": "42",
-                "info": "Test",
-                "threat_level_id": "1",
-                "distribution": [],
-                "attribute_count": "0",
-            },
-            "distribution",
-        ),
         (
             CreateAttributeRow,
             {
@@ -187,7 +185,6 @@ def test_tag_only_update_keeps_existing_result_keys():
             },
             "category",
         ),
-        (UpdateEventOutput, {"event_id": "42", "deleted": 2}, "deleted"),
     ],
 )
 def test_fixed_output_rejects_invalid_known_fields(model, row, field):

@@ -11,11 +11,19 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
+import json
+
+from pymisp import MISPEvent
 from soar_sdk.abstract import SOARClient
-from soar_sdk.action_results import ActionOutput, ActionResult, OutputField
+from soar_sdk.action_results import (
+    ActionOutput,
+    ActionResult,
+    OutputField,
+    PermissiveActionOutput,
+)
 from soar_sdk.params import Param, Params
 from ..asset import Asset
-from ..helper import add_iocs, add_tags, request
+from ..helper import add_iocs, add_tags, pymisp_client
 
 
 class CreateEventParams(Params):
@@ -101,7 +109,7 @@ class OrgcOutput(ActionOutput):
     uuid: str = OutputField(example_values=["2af87aa3-a713-4ca5-83f7-03ae949c8459"])
 
 
-class CreateEventRow(ActionOutput, extra="allow"):
+class CreateEventRow(PermissiveActionOutput):
     """Created event row with additional MISP fields preserved."""
 
     created_event_id: str
@@ -109,7 +117,7 @@ class CreateEventRow(ActionOutput, extra="allow"):
     info: str
     threat_level_id: str
     distribution: str
-    attribute_count: str
+    attribute_count: str | None = None
 
 
 class CreateAttributeRow(ActionOutput, extra="allow"):
@@ -132,7 +140,7 @@ class CreateEventOutput(ActionOutput):
     info: str = OutputField(column_name="Event Info / Description")
     threat_level_id: str = OutputField(column_name="Threat Level ID")
     distribution: str = OutputField(column_name="Distribution")
-    attribute_count: str = OutputField(column_name="Attribute Count")
+    attribute_count: str | None = OutputField(column_name="Attribute Count")
     Org: OrgOutput
     Orgc: OrgcOutput
     analysis: str = OutputField(example_values=["0"])
@@ -175,35 +183,64 @@ def create_event(params: CreateEventParams, soar: SOARClient, asset: Asset):
         "this community only": 1,
         "connected communities": 2,
         "all communities": 3,
+        "0": 0,
+        "1": 1,
+        "2": 2,
+        "3": 3,
     }
-    threat_levels = {"high": 1, "medium": 2, "low": 3, "undefined": 4}
-    analyses = {"initial": 0, "ongoing": 1, "completed": 2}
-    event = request(
-        asset,
-        "POST",
-        "/events/add",
-        payload={
-            "Event": {
-                "distribution": distributions.get(
-                    params.distribution.lower(), params.distribution
-                ),
-                "threat_level_id": threat_levels.get(
-                    params.threat_level_id.lower(), params.threat_level_id
-                ),
-                "analysis": analyses.get(params.analysis.lower(), params.analysis),
-                "info": params.info,
-            }
-        },
-    )
-    if isinstance(event, dict) and "Event" in event:
-        event = event["Event"]
+    threat_levels = {
+        "high": 1,
+        "medium": 2,
+        "low": 3,
+        "undefined": 4,
+        "1": 1,
+        "2": 2,
+        "3": 3,
+        "4": 4,
+    }
+    analyses = {
+        "initial": 0,
+        "ongoing": 1,
+        "completed": 2,
+        "0": 0,
+        "1": 1,
+        "2": 2,
+    }
+    try:
+        misp = pymisp_client(asset)
+        event_model = MISPEvent()
+        event_model.distribution = distributions.get(
+            params.distribution.lower(), params.distribution
+        )
+        event_model.threat_level_id = threat_levels.get(
+            params.threat_level_id.lower(), params.threat_level_id
+        )
+        event_model.analysis = analyses.get(params.analysis.lower(), params.analysis)
+        event_model.info = params.info
+        created_event = misp.add_event(event_model, pythonify=True)
+        if isinstance(created_event, dict):
+            if created_event.get("errors"):
+                raise RuntimeError(f"MISP error: {created_event['errors']}")
+            if created_event.get("saved") is False:
+                raise RuntimeError(
+                    "MISP did not save the event: "
+                    f"{created_event.get('message') or created_event}"
+                )
+            event = created_event.get("Event", created_event)
+        else:
+            event = json.loads(created_event.to_json())
+    except Exception as exc:
+        return ActionResult(
+            status=False,
+            message=f"Failed to create MISP event: {exc}",
+            param=params.model_dump(),
+        )
     event_id = event.get("id") if isinstance(event, dict) else None
     if not event_id:
         raise RuntimeError("MISP created the event but returned no event ID")
     event = dict(event)
     # The legacy table selects data.0.id for the event and data.*.id for attributes.
     event_output = {**event, "created_event_id": str(event_id)}
-    event_output.setdefault("attribute_count", "0")
     # MISP defines these event fields as strings even when their values are numeric.
     for field in (
         "id",
@@ -226,6 +263,7 @@ def create_event(params: CreateEventParams, soar: SOARClient, asset: Asset):
             event.get("uuid") or event_id,
             params.tags,
             event_id=event_id,
+            misp=misp,
         )
     except Exception as exc:
         return _partial_create_failure(
@@ -240,6 +278,7 @@ def create_event(params: CreateEventParams, soar: SOARClient, asset: Asset):
                 event_id,
                 params,
                 event=event,
+                misp=misp,
                 confirmed_rows=confirmed_attributes,
                 errors=attribute_errors,
             )

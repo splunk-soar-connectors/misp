@@ -151,9 +151,7 @@ def test_get_attributes_reports_failure_when_second_sample_attachment_fails(
             self.malware_filename = attribute_data["value"].split("|", 1)[0]
             self.malware_binary = BytesIO(attribute_data["contents"])
 
-    import pymisp
-
-    monkeypatch.setattr(pymisp, "MISPAttribute", FakeMISPAttribute)
+    monkeypatch.setattr(module, "MISPAttribute", FakeMISPAttribute)
     saved_attachments = []
     soar = Mock()
     soar.get_executing_container_id.return_value = 42
@@ -355,11 +353,12 @@ def test_run_query_translates_legacy_pymisp_filters(
 
 
 @pytest.mark.parametrize(
-    ("controller", "override", "response", "expected_data"),
+    ("controller", "override", "max_results", "response", "expected_data"),
     [
         (
             "events",
             "attributes",
+            1,
             {"Attribute": [{"id": "23", "value": "example.test"}]},
             [
                 {
@@ -371,20 +370,40 @@ def test_run_query_translates_legacy_pymisp_filters(
         (
             "attributes",
             "events",
+            1,
             [{"Event": {"id": "42"}}],
-            [[{"Event": {"id": "42"}}]],
+            [{"Event": {"id": "42"}}],
         ),
         (
             "events",
             "objects",
-            [{"Object": {"id": "12", "name": "file", "Attribute": [{"id": "23"}]}}],
-            [[{"Object": {"id": "12", "name": "file", "Attribute": [{"id": "23"}]}}]],
+            2,
+            [
+                {"Object": {"id": "12", "name": "file", "Attribute": [{"id": "23"}]}},
+                {
+                    "Object": {
+                        "id": "13",
+                        "name": "process",
+                        "Attribute": [{"id": "24"}],
+                    }
+                },
+            ],
+            [
+                {"Object": {"id": "12", "name": "file", "Attribute": [{"id": "23"}]}},
+                {
+                    "Object": {
+                        "id": "13",
+                        "name": "process",
+                        "Attribute": [{"id": "24"}],
+                    }
+                },
+            ],
         ),
     ],
     ids=["events-to-attributes", "attributes-to-events", "objects-override"],
 )
 def test_run_query_uses_controller_override_for_request_and_output(
-    monkeypatch, controller, override, response, expected_data
+    monkeypatch, controller, override, max_results, response, expected_data
 ):
     module = import_module("src.actions.run_query")
     request = Mock(return_value={"response": response})
@@ -393,7 +412,9 @@ def test_run_query_uses_controller_override_for_request_and_output(
     monkeypatch.setattr(app.actions_manager, "add_result", add_result)
     asset = Mock()
     params = module.RunQueryParams(
-        controller=controller, max_results=1, other=json.dumps({"controller": override})
+        controller=controller,
+        max_results=max_results,
+        other=json.dumps({"controller": override}),
     )
 
     assert app.get_actions()["run_query"](params, soar=Mock(), asset=asset) is True
@@ -402,7 +423,7 @@ def test_run_query_uses_controller_override_for_request_and_output(
         asset,
         "POST",
         f"/{override}/restSearch",
-        payload={"returnFormat": "json", "page": 1, "limit": 1},
+        payload={"returnFormat": "json", "page": 1, "limit": max_results},
         timeout=60,
     )
     assert add_result.call_args.args[0].get_data() == expected_data

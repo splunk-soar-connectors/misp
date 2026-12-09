@@ -69,12 +69,21 @@ def attribute_requests(monkeypatch):
         return {"Event": payload}
 
     monkeypatch.setattr(helper, "request", request)
-    for module_name in ("add_attributes", "create_event"):
-        monkeypatch.setattr(
-            import_module(f"src.actions.{module_name}"), "request", request
-        )
+    monkeypatch.setattr(import_module("src.actions.add_attributes"), "request", request)
 
     class FakeMISP:
+        def add_event(self, event, *, pythonify):
+            assert pythonify is True
+            response = request(
+                None,
+                "POST",
+                "/events/add",
+                payload={"Event": json.loads(event.to_json())},
+            )
+            result = MISPEvent()
+            result.load(response.get("Event", response))
+            return result
+
         def get_event(self, *, event, pythonify):
             assert event == 42
             assert pythonify is True
@@ -106,8 +115,25 @@ def attribute_requests(monkeypatch):
             result.load(event_data)
             return result
 
+        def tag(self, event_identifier, tag, *, local):
+            return request(
+                None,
+                "POST",
+                "/tags/attachTagToObject",
+                payload={
+                    "uuid": str(event_identifier),
+                    "tag": tag,
+                    "local": local,
+                },
+            )
+
     monkeypatch.setattr(
         import_module("src.actions.add_attributes"),
+        "pymisp_client",
+        lambda _asset: FakeMISP(),
+    )
+    monkeypatch.setattr(
+        import_module("src.actions.create_event"),
         "pymisp_client",
         lambda _asset: FakeMISP(),
     )
@@ -148,6 +174,14 @@ VALID_CASES = [
     ("source_emails", ",\t".join(EMAILS), EMAILS),
     ("dest_emails", ",\t".join(EMAILS), EMAILS),
 ]
+JSON_IOC_ALIAS_CASES = [
+    ("source_ips", "ip-src", "192.0.2.1"),
+    ("dest_ips", "ip-dst", "192.0.2.2"),
+    ("domains", "domain", "example.com"),
+    ("urls", "url", "https://example.com"),
+    ("source_emails", "email-src", "source@example.com"),
+    ("dest_emails", "email-dst", "destination@example.com"),
+]
 
 
 @pytest.mark.parametrize("module_name", ["add_attributes", "create_event"])
@@ -167,6 +201,29 @@ def test_ioc_lists_reach_misp_as_individual_attributes(
 
     assert [row["value"] for row in attribute_requests] == expected
     assert all(row["to_ids"] is False for row in attribute_requests)
+
+
+@pytest.mark.parametrize("module_name", ["add_attributes", "create_event"])
+@pytest.mark.parametrize(("json_key", "attribute_type", "value"), JSON_IOC_ALIAS_CASES)
+def test_json_ioc_aliases_are_normalized_and_saved(
+    attribute_requests, module_name, json_key, attribute_type, value
+):
+    module = import_module(f"src.actions.{module_name}")
+    json_input = json.dumps({json_key: [value]})
+    if module_name == "add_attributes":
+        params = UpdateEventParams(event_id=42, json=json_input)
+        action = module.add_attributes
+    else:
+        params = CreateEventParams(add_attributes=True, json=json_input)
+        action = module.create_event
+
+    result = action(params, Mock(), Mock())
+
+    saved_rows = [row for row in result if getattr(row, "type", None)]
+    assert [(row.type, row.value) for row in saved_rows] == [(attribute_type, value)]
+    assert [(row["type"], row["value"]) for row in attribute_requests] == [
+        (attribute_type, value)
+    ]
 
 
 @pytest.mark.parametrize("field", IOC_FIELDS)
