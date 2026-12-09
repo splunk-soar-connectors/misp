@@ -12,7 +12,12 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 from soar_sdk.abstract import SOARClient
-from soar_sdk.action_results import ActionOutput, ActionResult, OutputField
+from soar_sdk.action_results import (
+    ActionOutput,
+    ActionResult,
+    OutputField,
+    PermissiveActionOutput,
+)
 from soar_sdk.params import Param, Params
 from ..asset import Asset
 from ..helper import add_iocs, add_tags, request
@@ -101,7 +106,7 @@ class OrgcOutput(ActionOutput):
     uuid: str = OutputField(example_values=["2af87aa3-a713-4ca5-83f7-03ae949c8459"])
 
 
-class CreateEventRow(ActionOutput, extra="allow"):
+class CreateEventRow(PermissiveActionOutput):
     """Created event row with additional MISP fields preserved."""
 
     created_event_id: str
@@ -109,7 +114,7 @@ class CreateEventRow(ActionOutput, extra="allow"):
     info: str
     threat_level_id: str
     distribution: str
-    attribute_count: str
+    attribute_count: str | None = None
 
 
 class CreateAttributeRow(ActionOutput, extra="allow"):
@@ -132,7 +137,7 @@ class CreateEventOutput(ActionOutput):
     info: str = OutputField(column_name="Event Info / Description")
     threat_level_id: str = OutputField(column_name="Threat Level ID")
     distribution: str = OutputField(column_name="Distribution")
-    attribute_count: str = OutputField(column_name="Attribute Count")
+    attribute_count: str | None = OutputField(column_name="Attribute Count")
     Org: OrgOutput
     Orgc: OrgcOutput
     analysis: str = OutputField(example_values=["0"])
@@ -203,7 +208,6 @@ def create_event(params: CreateEventParams, soar: SOARClient, asset: Asset):
     event = dict(event)
     # The legacy table selects data.0.id for the event and data.*.id for attributes.
     event_output = {**event, "created_event_id": str(event_id)}
-    event_output.setdefault("attribute_count", "0")
     # MISP defines these event fields as strings even when their values are numeric.
     for field in (
         "id",

@@ -17,7 +17,6 @@ from concurrent.futures import ThreadPoolExecutor, wait
 from csv import DictReader, Error as CSVError
 from io import StringIO
 
-from pydantic import model_serializer
 from soar_sdk.abstract import SOARClient
 from soar_sdk.action_results import ActionOutput, OutputField, PermissiveActionOutput
 from soar_sdk.exceptions import ActionFailure
@@ -335,24 +334,11 @@ class QueryEventDetails(RelatedEventDetails):
     sharing_group_id: str = OutputField(example_values=["0"])
 
 
-class QueryEventRow(ActionOutput):
-    Event: QueryEventDetails
-
-
-class QueryEventRows(ActionOutput):
-    rows: list[dict]
-
-    @model_serializer
-    def serialize_rows(self) -> list[dict]:
-        """Emit the complete list as one SOAR data item, matching legacy output."""
-        return self.rows
-
-
 class RunQueryOutput(PermissiveActionOutput):
     """Search output varies with the selected MISP controller."""
 
-    # The event-mode data item is a list, so its first datapath segment is an index.
-    event_row: QueryEventRow | None = OutputField(alias="*")
+    Event: QueryEventDetails | None = OutputField()
+    Object: QueryEventObjectOutput | None = OutputField()
     Attribute: list[AttributeOutput] | None = None
     attribute_count: str | None = OutputField(example_values=["103"])
 
@@ -431,12 +417,14 @@ def run_query(params: RunQueryParams, soar: SOARClient, asset: Asset):
         rows = list(rows)
     soar.set_summary(RunQuerySummary(returned_rows=len(rows)))
     soar.set_message("Successfully ran query")
-    if controller == "objects" or filters["returnFormat"] == "csv":
-        return QueryEventRows(rows=rows)
+    if filters["returnFormat"] == "csv":
+        return [PermissiveActionOutput(**row) for row in rows]
     if controller == "events":
         event_rows = [
             row if isinstance(row, dict) and "Event" in row else {"Event": row}
             for row in rows
         ]
-        return QueryEventRows(rows=event_rows)
+        return [RunQueryOutput(**row) for row in event_rows]
+    if controller == "objects":
+        return [RunQueryOutput(**row) for row in rows]
     return [RunQueryOutput(Attribute=rows, attribute_count=str(len(rows)))]

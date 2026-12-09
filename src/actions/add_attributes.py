@@ -13,9 +13,13 @@
 # limitations under the License.
 import json
 
-from pydantic import Field
 from soar_sdk.abstract import SOARClient
-from soar_sdk.action_results import ActionOutput, ActionResult, OutputField
+from soar_sdk.action_results import (
+    ActionOutput,
+    ActionResult,
+    OutputField,
+    PermissiveActionOutput,
+)
 from soar_sdk.exceptions import ActionFailure
 from soar_sdk.params import Param, Params
 from ..asset import Asset
@@ -81,7 +85,7 @@ class UpdateEventParams(Params):
     json: str | None = Param(description="JSON key value list of attributes")
 
 
-class UpdateEventOutput(ActionOutput, extra="allow"):
+class UpdateEventOutput(PermissiveActionOutput):
     id: str = OutputField(
         column_name="MISP Attribute ID",
         cef_types=["misp attribute id"],
@@ -101,15 +105,13 @@ class UpdateEventOutput(ActionOutput, extra="allow"):
         column_name="Attribute Category", example_values=["Other"]
     )
     distribution: str = OutputField(column_name="Distribution", example_values=["5"])
-    comment: str = Field(default=None, exclude_if=lambda value: value is None)
-    deleted: bool = Field(default=None, exclude_if=lambda value: value is None)
-    disable_correlation: bool = Field(
-        default=None, exclude_if=lambda value: value is None
-    )
+    comment: str | None = OutputField(example_values=["Attribute comment"])
+    deleted: bool | None = OutputField()
+    disable_correlation: bool | None = OutputField()
     object_id: str = OutputField(example_values=["0"])
     sharing_group_id: str = OutputField(example_values=["0"])
     timestamp: str = OutputField(example_values=["1623038555"])
-    to_ids: bool = Field(default=None, exclude_if=lambda value: value is None)
+    to_ids: bool | None = OutputField()
     type: str = OutputField(example_values=["port"])
     uuid: str = OutputField(example_values=["68e219ee-5727-4cb2-a32f-8dc27aa4231f"])
 

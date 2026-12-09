@@ -496,7 +496,11 @@ def test_create_preserves_event_id_when_attribute_count(misp_server, asset):
 
     assert rows[0].id == "42"
     assert rows[0].created_event_id == "42"
-    assert rows[0].attribute_count == "0"
+    manager = Mock()
+    assert app._adapt_action_result(rows, manager)
+    data = manager.add_result.call_args.args[0].get_data()
+    assert len(data) == 1
+    assert "attribute_count" not in data[0]
 
 
 @pytest.mark.parametrize(

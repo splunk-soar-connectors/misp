@@ -11,8 +11,11 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
+from pathlib import Path
+
+from pymisp import MISPAttribute
 from soar_sdk.abstract import SOARClient
-from soar_sdk.action_results import ActionOutput, OutputField
+from soar_sdk.action_results import ActionOutput, OutputField, PermissiveActionOutput
 from soar_sdk.params import Param, Params
 from ..asset import Asset
 from ..helper import positive_int, request
@@ -75,7 +78,7 @@ class AttributeOutput(ActionOutput):
     uuid: str = OutputField(example_values=["5949b2b1-35b4-4152-a633-7e530a10000d"])
 
 
-class GetAttributesOutput(ActionOutput, extra="allow"):
+class GetAttributesOutput(PermissiveActionOutput):
     Attribute: list[AttributeOutput]
 
 
@@ -107,14 +110,10 @@ def get_event(
         _download_malware_samples(soar, event)
     soar.set_summary(GetAttributesSummary(returned_attributes=len(attributes)))
     soar.set_message("Successfully retrieved attributes")
-    return GetAttributesOutput.model_construct(**body)
+    return GetAttributesOutput(**body)
 
 
 def _download_malware_samples(soar, event):
-    from pathlib import Path
-
-    from pymisp import MISPAttribute
-
     event_data = event.get("Event", event) if isinstance(event, dict) else {}
     objects = event_data.get("Object", []) or []
     if isinstance(objects, dict):

@@ -36,12 +36,10 @@ def _query_rows(result, controller):
     manager = Mock()
     assert App._adapt_action_result(result, manager)
     data = manager.add_result.call_args.args[0].get_data()
+    if controller == "events":
+        return [row["Event"] for row in data]
     assert len(data) == 1
-    return (
-        [row["Event"] for row in data[0]]
-        if controller == "events"
-        else data[0]["Attribute"]
-    )
+    return data[0]["Attribute"]
 
 
 @pytest.mark.parametrize(
@@ -315,7 +313,7 @@ def test_zero_query_limit_collects_all_pages(monkeypatch, controller, first_page
     ],
     ids=["events-csv", "attributes-override", "return-format-precedence"],
 )
-def test_query_csv_preserves_legacy_rows_and_pagination(
+def test_query_csv_returns_one_output_per_record_and_paginates(
     monkeypatch, other_overrides, expected_controller
 ):
     module = import_module("src.actions.run_query")
@@ -358,10 +356,8 @@ def test_query_csv_preserves_legacy_rows_and_pagination(
     assert app.get_actions()["run_query"](params, soar=soar, asset=asset) is True
 
     assert add_result.call_args.args[0].get_data() == [
-        [
-            {"id": "1", "value": "example,one"},
-            {"id": "2", "value": "line one\r\nline two"},
-        ]
+        {"id": "1", "value": "example,one"},
+        {"id": "2", "value": "line one\r\nline two"},
     ]
     assert soar.set_summary.call_args.args[0].returned_rows == 2
     assert handle.call_count == 3

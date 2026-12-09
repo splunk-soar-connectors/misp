@@ -46,16 +46,36 @@ the remaining values. Domain, email, and URL inputs omit SOAR's CEF validator be
 normalization and rejects empty entries; the connector validates those values after splitting.
 
 For **create event** and **update event**, the `json` parameter accepts either a mapping of MISP
-attribute types to values or a list of attribute objects containing `type` and `value`. Values may
-be strings or lists. A comma-separated string is split into multiple values; pass a JSON list when
-a value itself contains a comma. MISP API errors, including an explicit `saved: false` response,
-fail the action. If some attributes were added before a later failure, the action returns those
-successful rows with the failure.
+attribute types to values or a list of attribute objects containing `type` and `value`.
+
+**Note:**
+
+- The value of the attribute passed in the 'json' action parameter of **'create event'** and
+  **'update event'** will be treated as a list if a list is specified. If a string is specified
+  then a list will be created by splitting the string by comma (,). For example:
+
+  - json: {"email_body": ["body 1", "body 2"], "ip-dst": "8.8.8.8, 12.4.6.34"}
+
+  The value of the 'email_body' will be considered a list and the value of the 'ip-dst' will be
+  converted to a list having two elements(["8.8.8.8", "12.4.6.34"]).
+
+A JSON attribute rejected by MISP is reported in `summary.errors`. **Create Event** can still succeed
+and return the event ID when all JSON attributes are rejected. **Update Event** fails if no
+attribute is accepted and there are no tags to add. Other write errors fail the action; if some
+attributes were added before a later failure, the action returns those successful rows with the
+failure.
 
 In **create event**, the event may already have been created when adding its attributes or tags
 fails. In that case, the action fails while retaining the created event in its output.
 
-In **run query**, use a list in the `other` JSON object to keep a comma-containing tag as one value:
+In **run query**, each event or object JSON result and each CSV record is returned as a separate
+data item. Event fields use paths such as `action_result.data.*.Event.id`; object fields use paths
+such as `action_result.data.*.Object.id`. CSV columns are dynamic and appear directly on each data
+item. Event paths change from `action_result.data.*.*.Event.id` to `action_result.data.*.Event.id`;
+object paths change from `action_result.data.*.*.Object.id` to
+`action_result.data.*.Object.id`; CSV paths change from `action_result.data.*.*.<column>` to
+`action_result.data.*.<column>`. Use a list in the `other` JSON object to keep a comma-containing
+tag as one value:
 
 ```json
 {"tags": ["tag1, tag11", "tag_2"]}
@@ -162,7 +182,7 @@ action_result.data.\*.value | string | `url` `domain` `ip` `email` `hash` `md5` 
 action_result.data.\*.event_id | string | `misp event id` | 2121 |
 action_result.data.\*.category | string | | Other |
 action_result.data.\*.distribution | string | | 5 |
-action_result.data.\*.comment | string | | |
+action_result.data.\*.comment | string | | Attribute comment |
 action_result.data.\*.deleted | boolean | | True False |
 action_result.data.\*.disable_correlation | boolean | | True False |
 action_result.data.\*.object_id | string | | 0 |
@@ -392,109 +412,141 @@ action_result.parameter.max_results | numeric | | |
 action_result.parameter.event_id | string | `misp event id` | |
 action_result.parameter.tags | string | | |
 action_result.parameter.other | string | | |
-action_result.data.\*.\*.Event.distribution | string | | 1 |
-action_result.data.\*.\*.Event.id | string | | 2020 |
-action_result.data.\*.\*.Event.info | string | | Event created by test |
-action_result.data.\*.\*.Event.org_id | string | | 1 |
-action_result.data.\*.\*.Event.orgc_id | string | | 1 |
-action_result.data.\*.\*.Event.uuid | string | | 342c12ab-32ad-41d0-aea2-1c3dccc6ce09 |
-action_result.data.\*.\*.Event.Org.id | string | | 1 |
-action_result.data.\*.\*.Event.Org.name | string | | ORGNAME |
-action_result.data.\*.\*.Event.Org.uuid | string | | 2af87aa3-a713-4ca5-83f7-03ae949c8459 |
-action_result.data.\*.\*.Event.Org.local | numeric | | True False |
-action_result.data.\*.\*.Event.Orgc.id | string | | 1 |
-action_result.data.\*.\*.Event.Orgc.name | string | | ORGNAME |
-action_result.data.\*.\*.Event.Orgc.uuid | string | | 2af87aa3-a713-4ca5-83f7-03ae949c8459 |
-action_result.data.\*.\*.Event.Orgc.local | numeric | | True False |
-action_result.data.\*.\*.Event.analysis | string | | 0 |
-action_result.data.\*.\*.Event.date | string | | 2021-06-14 |
-action_result.data.\*.\*.Event.published | numeric | | True False |
-action_result.data.\*.\*.Event.threat_level_id | string | | 4 |
-action_result.data.\*.\*.Event.timestamp | string | | 1623645286 |
-action_result.data.\*.\*.Event.Attribute.\*.category | string | | Payload delivery |
-action_result.data.\*.\*.Event.Attribute.\*.comment | string | | |
-action_result.data.\*.\*.Event.Attribute.\*.deleted | numeric | | True False |
-action_result.data.\*.\*.Event.Attribute.\*.disable_correlation | numeric | | True False |
-action_result.data.\*.\*.Event.Attribute.\*.distribution | string | | 5 |
-action_result.data.\*.\*.Event.Attribute.\*.event_id | string | | 2020 |
-action_result.data.\*.\*.Event.Attribute.\*.first_seen | string | | |
-action_result.data.\*.\*.Event.Attribute.\*.id | string | | 4953 |
-action_result.data.\*.\*.Event.Attribute.\*.last_seen | string | | |
-action_result.data.\*.\*.Event.Attribute.\*.object_id | string | | 10 |
-action_result.data.\*.\*.Event.Attribute.\*.object_relation | string | | filename |
-action_result.data.\*.\*.Event.Attribute.\*.sharing_group_id | string | | 0 |
-action_result.data.\*.\*.Event.Attribute.\*.timestamp | string | | 1623078296 |
-action_result.data.\*.\*.Event.Attribute.\*.to_ids | numeric | | True False |
-action_result.data.\*.\*.Event.Attribute.\*.type | string | `url` | email-dst |
-action_result.data.\*.\*.Event.Attribute.\*.uuid | string | | 2fd53a9b-44fd-4ebc-af93-0e1605cf3b64 |
-action_result.data.\*.\*.Event.Attribute.\*.value | string | `url` `domain` `ip` `email` `hash` `md5` `sha256` `md1` | 6.43.3.2 |
-action_result.data.\*.\*.Event.Object.\*.distribution | string | | 5 |
-action_result.data.\*.\*.Event.Object.\*.id | string | | 10 |
-action_result.data.\*.\*.Event.Object.\*.sharing_group_id | string | | 0 |
-action_result.data.\*.\*.Event.Object.\*.Attribute.\*.category | string | | Payload delivery |
-action_result.data.\*.\*.Event.Object.\*.Attribute.\*.comment | string | | |
-action_result.data.\*.\*.Event.Object.\*.Attribute.\*.deleted | numeric | | True False |
-action_result.data.\*.\*.Event.Object.\*.Attribute.\*.disable_correlation | numeric | | True False |
-action_result.data.\*.\*.Event.Object.\*.Attribute.\*.distribution | string | | 5 |
-action_result.data.\*.\*.Event.Object.\*.Attribute.\*.event_id | string | | 2020 |
-action_result.data.\*.\*.Event.Object.\*.Attribute.\*.first_seen | string | | |
-action_result.data.\*.\*.Event.Object.\*.Attribute.\*.id | string | | 4953 |
-action_result.data.\*.\*.Event.Object.\*.Attribute.\*.last_seen | string | | |
-action_result.data.\*.\*.Event.Object.\*.Attribute.\*.object_id | string | | 10 |
-action_result.data.\*.\*.Event.Object.\*.Attribute.\*.object_relation | string | | filename |
-action_result.data.\*.\*.Event.Object.\*.Attribute.\*.sharing_group_id | string | | 0 |
-action_result.data.\*.\*.Event.Object.\*.Attribute.\*.timestamp | string | | 1623078296 |
-action_result.data.\*.\*.Event.Object.\*.Attribute.\*.to_ids | numeric | | True False |
-action_result.data.\*.\*.Event.Object.\*.Attribute.\*.type | string | | filename |
-action_result.data.\*.\*.Event.Object.\*.Attribute.\*.uuid | string | | 2fd53a9b-44fd-4ebc-af93-0e1605cf3b64 |
-action_result.data.\*.\*.Event.Object.\*.Attribute.\*.value | string | `url` `domain` `ip` `email` `hash` `md5` `sha256` `md1` | 6.43.3.2 |
-action_result.data.\*.\*.Event.Object.\*.comment | string | | |
-action_result.data.\*.\*.Event.Object.\*.deleted | numeric | | True False |
-action_result.data.\*.\*.Event.Object.\*.description | string | | File object describing a file with meta-information |
-action_result.data.\*.\*.Event.Object.\*.event_id | string | | 2020 |
-action_result.data.\*.\*.Event.Object.\*.first_seen | string | | |
-action_result.data.\*.\*.Event.Object.\*.last_seen | string | | |
-action_result.data.\*.\*.Event.Object.\*.meta-category | string | | file |
-action_result.data.\*.\*.Event.Object.\*.name | string | | file |
-action_result.data.\*.\*.Event.Object.\*.template_uuid | string | | 688c46fb-5edb-40a3-8273-1af7923e2215 |
-action_result.data.\*.\*.Event.Object.\*.template_version | string | | 24 |
-action_result.data.\*.\*.Event.Object.\*.timestamp | string | | 1623078296 |
-action_result.data.\*.\*.Event.Object.\*.uuid | string | | 4b5cb238-9e55-40eb-b60e-b30f71cab6f6 |
-action_result.data.\*.\*.Event.RelatedEvent.\*.Event.distribution | string | | 1 |
-action_result.data.\*.\*.Event.RelatedEvent.\*.Event.id | string | | 2020 |
-action_result.data.\*.\*.Event.RelatedEvent.\*.Event.info | string | | Event created by test |
-action_result.data.\*.\*.Event.RelatedEvent.\*.Event.org_id | string | | 1 |
-action_result.data.\*.\*.Event.RelatedEvent.\*.Event.orgc_id | string | | 1 |
-action_result.data.\*.\*.Event.RelatedEvent.\*.Event.uuid | string | | 342c12ab-32ad-41d0-aea2-1c3dccc6ce09 |
-action_result.data.\*.\*.Event.RelatedEvent.\*.Event.Org.id | string | | 1 |
-action_result.data.\*.\*.Event.RelatedEvent.\*.Event.Org.name | string | | ORGNAME |
-action_result.data.\*.\*.Event.RelatedEvent.\*.Event.Org.uuid | string | | 2af87aa3-a713-4ca5-83f7-03ae949c8459 |
-action_result.data.\*.\*.Event.RelatedEvent.\*.Event.Orgc.id | string | | 1 |
-action_result.data.\*.\*.Event.RelatedEvent.\*.Event.Orgc.name | string | | ORGNAME |
-action_result.data.\*.\*.Event.RelatedEvent.\*.Event.Orgc.uuid | string | | 2af87aa3-a713-4ca5-83f7-03ae949c8459 |
-action_result.data.\*.\*.Event.RelatedEvent.\*.Event.analysis | string | | 0 |
-action_result.data.\*.\*.Event.RelatedEvent.\*.Event.date | string | | 2021-06-14 |
-action_result.data.\*.\*.Event.RelatedEvent.\*.Event.published | numeric | | True False |
-action_result.data.\*.\*.Event.RelatedEvent.\*.Event.threat_level_id | string | | 4 |
-action_result.data.\*.\*.Event.RelatedEvent.\*.Event.timestamp | string | | 1623645286 |
-action_result.data.\*.\*.Event.Tag.\*.colour | string | | #7ab870 |
-action_result.data.\*.\*.Event.Tag.\*.exportable | numeric | | True False |
-action_result.data.\*.\*.Event.Tag.\*.hide_tag | numeric | | True False |
-action_result.data.\*.\*.Event.Tag.\*.id | string | | 8 |
-action_result.data.\*.\*.Event.Tag.\*.is_custom_galaxy | numeric | | True False |
-action_result.data.\*.\*.Event.Tag.\*.is_galaxy | numeric | | True False |
-action_result.data.\*.\*.Event.Tag.\*.local | numeric | | 1 |
-action_result.data.\*.\*.Event.Tag.\*.name | string | | test_1 |
-action_result.data.\*.\*.Event.Tag.\*.numerical_value | string | | |
-action_result.data.\*.\*.Event.Tag.\*.user_id | string | | 1 |
-action_result.data.\*.\*.Event.attribute_count | string | | 7 |
-action_result.data.\*.\*.Event.disable_correlation | numeric | | True False |
-action_result.data.\*.\*.Event.event_creator_email | string | `email` | test@test.com |
-action_result.data.\*.\*.Event.extends_uuid | string | | |
-action_result.data.\*.\*.Event.locked | numeric | | True False |
-action_result.data.\*.\*.Event.proposal_email_lock | numeric | | True False |
-action_result.data.\*.\*.Event.publish_timestamp | string | | 0 |
-action_result.data.\*.\*.Event.sharing_group_id | string | | 0 |
+action_result.data.\*.Event.distribution | string | | 1 |
+action_result.data.\*.Event.id | string | | 2020 |
+action_result.data.\*.Event.info | string | | Event created by test |
+action_result.data.\*.Event.org_id | string | | 1 |
+action_result.data.\*.Event.orgc_id | string | | 1 |
+action_result.data.\*.Event.uuid | string | | 342c12ab-32ad-41d0-aea2-1c3dccc6ce09 |
+action_result.data.\*.Event.Org.id | string | | 1 |
+action_result.data.\*.Event.Org.name | string | | ORGNAME |
+action_result.data.\*.Event.Org.uuid | string | | 2af87aa3-a713-4ca5-83f7-03ae949c8459 |
+action_result.data.\*.Event.Org.local | numeric | | True False |
+action_result.data.\*.Event.Orgc.id | string | | 1 |
+action_result.data.\*.Event.Orgc.name | string | | ORGNAME |
+action_result.data.\*.Event.Orgc.uuid | string | | 2af87aa3-a713-4ca5-83f7-03ae949c8459 |
+action_result.data.\*.Event.Orgc.local | numeric | | True False |
+action_result.data.\*.Event.analysis | string | | 0 |
+action_result.data.\*.Event.date | string | | 2021-06-14 |
+action_result.data.\*.Event.published | numeric | | True False |
+action_result.data.\*.Event.threat_level_id | string | | 4 |
+action_result.data.\*.Event.timestamp | string | | 1623645286 |
+action_result.data.\*.Event.Attribute.\*.category | string | | Payload delivery |
+action_result.data.\*.Event.Attribute.\*.comment | string | | |
+action_result.data.\*.Event.Attribute.\*.deleted | numeric | | True False |
+action_result.data.\*.Event.Attribute.\*.disable_correlation | numeric | | True False |
+action_result.data.\*.Event.Attribute.\*.distribution | string | | 5 |
+action_result.data.\*.Event.Attribute.\*.event_id | string | | 2020 |
+action_result.data.\*.Event.Attribute.\*.first_seen | string | | |
+action_result.data.\*.Event.Attribute.\*.id | string | | 4953 |
+action_result.data.\*.Event.Attribute.\*.last_seen | string | | |
+action_result.data.\*.Event.Attribute.\*.object_id | string | | 10 |
+action_result.data.\*.Event.Attribute.\*.object_relation | string | | filename |
+action_result.data.\*.Event.Attribute.\*.sharing_group_id | string | | 0 |
+action_result.data.\*.Event.Attribute.\*.timestamp | string | | 1623078296 |
+action_result.data.\*.Event.Attribute.\*.to_ids | numeric | | True False |
+action_result.data.\*.Event.Attribute.\*.type | string | `url` | email-dst |
+action_result.data.\*.Event.Attribute.\*.uuid | string | | 2fd53a9b-44fd-4ebc-af93-0e1605cf3b64 |
+action_result.data.\*.Event.Attribute.\*.value | string | `url` `domain` `ip` `email` `hash` `md5` `sha256` `md1` | 6.43.3.2 |
+action_result.data.\*.Event.Object.\*.distribution | string | | 5 |
+action_result.data.\*.Event.Object.\*.id | string | | 10 |
+action_result.data.\*.Event.Object.\*.sharing_group_id | string | | 0 |
+action_result.data.\*.Event.Object.\*.Attribute.\*.category | string | | Payload delivery |
+action_result.data.\*.Event.Object.\*.Attribute.\*.comment | string | | |
+action_result.data.\*.Event.Object.\*.Attribute.\*.deleted | numeric | | True False |
+action_result.data.\*.Event.Object.\*.Attribute.\*.disable_correlation | numeric | | True False |
+action_result.data.\*.Event.Object.\*.Attribute.\*.distribution | string | | 5 |
+action_result.data.\*.Event.Object.\*.Attribute.\*.event_id | string | | 2020 |
+action_result.data.\*.Event.Object.\*.Attribute.\*.first_seen | string | | |
+action_result.data.\*.Event.Object.\*.Attribute.\*.id | string | | 4953 |
+action_result.data.\*.Event.Object.\*.Attribute.\*.last_seen | string | | |
+action_result.data.\*.Event.Object.\*.Attribute.\*.object_id | string | | 10 |
+action_result.data.\*.Event.Object.\*.Attribute.\*.object_relation | string | | filename |
+action_result.data.\*.Event.Object.\*.Attribute.\*.sharing_group_id | string | | 0 |
+action_result.data.\*.Event.Object.\*.Attribute.\*.timestamp | string | | 1623078296 |
+action_result.data.\*.Event.Object.\*.Attribute.\*.to_ids | numeric | | True False |
+action_result.data.\*.Event.Object.\*.Attribute.\*.type | string | | filename |
+action_result.data.\*.Event.Object.\*.Attribute.\*.uuid | string | | 2fd53a9b-44fd-4ebc-af93-0e1605cf3b64 |
+action_result.data.\*.Event.Object.\*.Attribute.\*.value | string | `url` `domain` `ip` `email` `hash` `md5` `sha256` `md1` | 6.43.3.2 |
+action_result.data.\*.Event.Object.\*.comment | string | | |
+action_result.data.\*.Event.Object.\*.deleted | numeric | | True False |
+action_result.data.\*.Event.Object.\*.description | string | | File object describing a file with meta-information |
+action_result.data.\*.Event.Object.\*.event_id | string | | 2020 |
+action_result.data.\*.Event.Object.\*.first_seen | string | | |
+action_result.data.\*.Event.Object.\*.last_seen | string | | |
+action_result.data.\*.Event.Object.\*.meta-category | string | | file |
+action_result.data.\*.Event.Object.\*.name | string | | file |
+action_result.data.\*.Event.Object.\*.template_uuid | string | | 688c46fb-5edb-40a3-8273-1af7923e2215 |
+action_result.data.\*.Event.Object.\*.template_version | string | | 24 |
+action_result.data.\*.Event.Object.\*.timestamp | string | | 1623078296 |
+action_result.data.\*.Event.Object.\*.uuid | string | | 4b5cb238-9e55-40eb-b60e-b30f71cab6f6 |
+action_result.data.\*.Event.RelatedEvent.\*.Event.distribution | string | | 1 |
+action_result.data.\*.Event.RelatedEvent.\*.Event.id | string | | 2020 |
+action_result.data.\*.Event.RelatedEvent.\*.Event.info | string | | Event created by test |
+action_result.data.\*.Event.RelatedEvent.\*.Event.org_id | string | | 1 |
+action_result.data.\*.Event.RelatedEvent.\*.Event.orgc_id | string | | 1 |
+action_result.data.\*.Event.RelatedEvent.\*.Event.uuid | string | | 342c12ab-32ad-41d0-aea2-1c3dccc6ce09 |
+action_result.data.\*.Event.RelatedEvent.\*.Event.Org.id | string | | 1 |
+action_result.data.\*.Event.RelatedEvent.\*.Event.Org.name | string | | ORGNAME |
+action_result.data.\*.Event.RelatedEvent.\*.Event.Org.uuid | string | | 2af87aa3-a713-4ca5-83f7-03ae949c8459 |
+action_result.data.\*.Event.RelatedEvent.\*.Event.Orgc.id | string | | 1 |
+action_result.data.\*.Event.RelatedEvent.\*.Event.Orgc.name | string | | ORGNAME |
+action_result.data.\*.Event.RelatedEvent.\*.Event.Orgc.uuid | string | | 2af87aa3-a713-4ca5-83f7-03ae949c8459 |
+action_result.data.\*.Event.RelatedEvent.\*.Event.analysis | string | | 0 |
+action_result.data.\*.Event.RelatedEvent.\*.Event.date | string | | 2021-06-14 |
+action_result.data.\*.Event.RelatedEvent.\*.Event.published | numeric | | True False |
+action_result.data.\*.Event.RelatedEvent.\*.Event.threat_level_id | string | | 4 |
+action_result.data.\*.Event.RelatedEvent.\*.Event.timestamp | string | | 1623645286 |
+action_result.data.\*.Event.Tag.\*.colour | string | | #7ab870 |
+action_result.data.\*.Event.Tag.\*.exportable | numeric | | True False |
+action_result.data.\*.Event.Tag.\*.hide_tag | numeric | | True False |
+action_result.data.\*.Event.Tag.\*.id | string | | 8 |
+action_result.data.\*.Event.Tag.\*.is_custom_galaxy | numeric | | True False |
+action_result.data.\*.Event.Tag.\*.is_galaxy | numeric | | True False |
+action_result.data.\*.Event.Tag.\*.local | numeric | | 1 |
+action_result.data.\*.Event.Tag.\*.name | string | | test_1 |
+action_result.data.\*.Event.Tag.\*.numerical_value | string | | |
+action_result.data.\*.Event.Tag.\*.user_id | string | | 1 |
+action_result.data.\*.Event.attribute_count | string | | 7 |
+action_result.data.\*.Event.disable_correlation | numeric | | True False |
+action_result.data.\*.Event.event_creator_email | string | `email` | test@test.com |
+action_result.data.\*.Event.extends_uuid | string | | |
+action_result.data.\*.Event.locked | numeric | | True False |
+action_result.data.\*.Event.proposal_email_lock | numeric | | True False |
+action_result.data.\*.Event.publish_timestamp | string | | 0 |
+action_result.data.\*.Event.sharing_group_id | string | | 0 |
+action_result.data.\*.Object.distribution | string | | 5 |
+action_result.data.\*.Object.id | string | | 10 |
+action_result.data.\*.Object.sharing_group_id | string | | 0 |
+action_result.data.\*.Object.Attribute.\*.category | string | | Payload delivery |
+action_result.data.\*.Object.Attribute.\*.comment | string | | |
+action_result.data.\*.Object.Attribute.\*.deleted | numeric | | True False |
+action_result.data.\*.Object.Attribute.\*.disable_correlation | numeric | | True False |
+action_result.data.\*.Object.Attribute.\*.distribution | string | | 5 |
+action_result.data.\*.Object.Attribute.\*.event_id | string | | 2020 |
+action_result.data.\*.Object.Attribute.\*.first_seen | string | | |
+action_result.data.\*.Object.Attribute.\*.id | string | | 4953 |
+action_result.data.\*.Object.Attribute.\*.last_seen | string | | |
+action_result.data.\*.Object.Attribute.\*.object_id | string | | 10 |
+action_result.data.\*.Object.Attribute.\*.object_relation | string | | filename |
+action_result.data.\*.Object.Attribute.\*.sharing_group_id | string | | 0 |
+action_result.data.\*.Object.Attribute.\*.timestamp | string | | 1623078296 |
+action_result.data.\*.Object.Attribute.\*.to_ids | numeric | | True False |
+action_result.data.\*.Object.Attribute.\*.type | string | | filename |
+action_result.data.\*.Object.Attribute.\*.uuid | string | | 2fd53a9b-44fd-4ebc-af93-0e1605cf3b64 |
+action_result.data.\*.Object.Attribute.\*.value | string | `url` `domain` `ip` `email` `hash` `md5` `sha256` `md1` | 6.43.3.2 |
+action_result.data.\*.Object.comment | string | | |
+action_result.data.\*.Object.deleted | numeric | | True False |
+action_result.data.\*.Object.description | string | | File object describing a file with meta-information |
+action_result.data.\*.Object.event_id | string | | 2020 |
+action_result.data.\*.Object.first_seen | string | | |
+action_result.data.\*.Object.last_seen | string | | |
+action_result.data.\*.Object.meta-category | string | | file |
+action_result.data.\*.Object.name | string | | file |
+action_result.data.\*.Object.template_uuid | string | | 688c46fb-5edb-40a3-8273-1af7923e2215 |
+action_result.data.\*.Object.template_version | string | | 24 |
+action_result.data.\*.Object.timestamp | string | | 1623078296 |
+action_result.data.\*.Object.uuid | string | | 4b5cb238-9e55-40eb-b60e-b30f71cab6f6 |
 action_result.data.\*.Attribute.\*.Event.distribution | string | | 1 |
 action_result.data.\*.Attribute.\*.Event.id | string | | 2020 |
 action_result.data.\*.Attribute.\*.Event.info | string | | Event created by test |

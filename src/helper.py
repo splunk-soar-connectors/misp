@@ -20,14 +20,15 @@ import json
 import re
 from copy import deepcopy
 
+import httpx2
+from pymisp import MISPEvent, PyMISP
+from soar_sdk.auth import StaticTokenAuth
 from soar_sdk.exceptions import ActionFailure
+from soar_sdk.shims.phantom import utils as phantom_utils
 
 
 def misp_client(asset, *, verify_ssl: bool | None = None, timeout: float | None = None):
     """Build an HTTP client using the SDK's static-token auth handler."""
-    import httpx2
-    from soar_sdk.auth import StaticTokenAuth
-
     return httpx2.Client(
         auth=StaticTokenAuth(asset.api_key, token_type=""),
         verify=asset.verify_server_cert if verify_ssl is None else verify_ssl,
@@ -87,8 +88,6 @@ def request(
 
 def pymisp_client(asset):
     """Create PyMISP's native session for legacy event read and update calls."""
-    from pymisp import PyMISP
-
     return PyMISP(
         asset.base_url.rstrip("/"),
         asset.api_key,
@@ -127,8 +126,6 @@ def add_iocs(
     asset, event_id, params, *, event, misp=None, confirmed_rows=None, errors=None
 ):
     """Append attributes, collecting definite JSON row rejections when requested."""
-    from soar_sdk.shims.phantom import utils as phantom_utils
-
     mapping = (
         ("source_ips", "ip-src", "ip"),
         ("dest_ips", "ip-dst", "ip"),
@@ -147,8 +144,6 @@ def add_iocs(
         return ActionFailure(message)
 
     def submit_row(row, *, collect_rejection=False):
-        from pymisp import MISPEvent
-
         nonlocal current_event, saved_rows
         try:
             candidate = MISPEvent()
