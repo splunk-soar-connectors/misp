@@ -1,7 +1,7 @@
 # MISP
 
 Publisher: Splunk <br>
-Connector Version: 3.0.0 <br>
+Connector Version: 3.1.0 <br>
 Product Vendor: MISP <br>
 Product Name: MISP <br>
 Minimum Product Version: 6.3.0
