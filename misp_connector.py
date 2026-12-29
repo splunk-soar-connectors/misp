@@ -84,16 +84,25 @@ class MispConnector(BaseConnector):
         if parameter is not None:
             try:
                 if not float(parameter).is_integer():
-                    return action_result.set_status(phantom.APP_ERROR, MISP_INVALID_INT_ERR.format(msg="", param=key)), None
+                    return action_result.set_status(
+                        phantom.APP_ERROR, MISP_INVALID_INT_ERR.format(msg="", param=key)
+                    ), None
 
                 parameter = int(parameter)
             except Exception:
-                return action_result.set_status(phantom.APP_ERROR, MISP_INVALID_INT_ERR.format(msg="", param=key)), None
+                return action_result.set_status(
+                    phantom.APP_ERROR, MISP_INVALID_INT_ERR.format(msg="", param=key)
+                ), None
 
             if parameter < 0:
-                return action_result.set_status(phantom.APP_ERROR, MISP_INVALID_INT_ERR.format(msg="non-negative", param=key)), None
+                return action_result.set_status(
+                    phantom.APP_ERROR, MISP_INVALID_INT_ERR.format(msg="non-negative", param=key)
+                ), None
             if not allow_zero and parameter == 0:
-                return action_result.set_status(phantom.APP_ERROR, MISP_INVALID_INT_ERR.format(msg="non-zero positive", param=key)), None
+                return action_result.set_status(
+                    phantom.APP_ERROR,
+                    MISP_INVALID_INT_ERR.format(msg="non-zero positive", param=key),
+                ), None
 
         return phantom.APP_SUCCESS, parameter
 
@@ -212,7 +221,9 @@ class MispConnector(BaseConnector):
             self._misp = PyMISP(self._misp_url, api_key, ssl=self._verify)
         except Exception as e:
             error_message = self._get_error_message_from_exception(e)
-            return self.set_status(phantom.APP_ERROR, f"Failed to create API session:{error_message}")
+            return self.set_status(
+                phantom.APP_ERROR, f"Failed to create API session:{error_message}"
+            )
 
         self.set_validator("ip", self._validate_ip)
         self.set_validator("domain", self._validate_domain)
@@ -237,7 +248,9 @@ class MispConnector(BaseConnector):
         self.debug_print("Checking connectivity to your MISP instance...")
         config = self.get_config()
         auth = {"Authorization": config.get("api_key")}
-        ret_val, _resp_json = self._make_rest_call("/servers/getPyMISPVersion.json", action_result, headers=auth)
+        ret_val, _resp_json = self._make_rest_call(
+            "/servers/getPyMISPVersion.json", action_result, headers=auth
+        )
         if phantom.is_fail(ret_val):
             action_result.append_to_message("Test connectivity failed")
             return action_result.get_status()
@@ -266,7 +279,9 @@ class MispConnector(BaseConnector):
             threat_level_id = tli_map[str(param["threat_level_id"]).lower()]
             analysis = analysis_map[str(param["analysis"]).lower()]
         except KeyError as e:
-            return action_result.set_status(phantom.APP_ERROR, f"Invalid string in parameter: {e!s}")
+            return action_result.set_status(
+                phantom.APP_ERROR, f"Invalid string in parameter: {e!s}"
+            )
 
         try:
             event = MISPEvent()
@@ -278,13 +293,17 @@ class MispConnector(BaseConnector):
             self._event = self._misp.add_event(event, pythonify=True)
         except Exception as e:
             error_message = self._get_error_message_from_exception(e)
-            return action_result.set_status(phantom.APP_ERROR, f"Failed to create MISP event:{error_message}")
+            return action_result.set_status(
+                phantom.APP_ERROR, f"Failed to create MISP event:{error_message}"
+            )
 
         try:
             action_result.add_data(json.loads(self._event.to_json()))
         except Exception as e:
             error_message = self._get_error_message_from_exception(e)
-            return action_result.set_status(phantom.APP_ERROR, f"Failed to add data of MISP event:{error_message}")
+            return action_result.set_status(
+                phantom.APP_ERROR, f"Failed to add data of MISP event:{error_message}"
+            )
 
         action_result.set_summary({"message": f"Event created with id: {self._event.id}"})
 
@@ -298,7 +317,9 @@ class MispConnector(BaseConnector):
                         raise Exception(error)
             except Exception as e:
                 error_message = self._get_error_message_from_exception(e)
-                return action_result.set_status(phantom.APP_ERROR, f"Failed to add tags to MISP event:{error_message}")
+                return action_result.set_status(
+                    phantom.APP_ERROR, f"Failed to add tags to MISP event:{error_message}"
+                )
 
         addAttributes = param.get("add_attributes", True)
         if addAttributes:
@@ -318,7 +339,9 @@ class MispConnector(BaseConnector):
                 event_dict = json.loads(self._event.to_json())
             except Exception as e:
                 error_message = self._get_error_message_from_exception(e)
-                return action_result.set_status(phantom.APP_ERROR, f"Failed to load data of MISP event:{error_message}")
+                return action_result.set_status(
+                    phantom.APP_ERROR, f"Failed to load data of MISP event:{error_message}"
+                )
 
             attributes = event_dict.get("Attribute", [])
             for attribute in attributes:
@@ -362,7 +385,9 @@ class MispConnector(BaseConnector):
                 self._event = self._misp.update_event(self._event, pythonify=True)
             except Exception as e:
                 self.debug_print(f"Failed to update MISP event due to following error: {e!s}")
-                return action_result.set_status(phantom.APP_ERROR, "Failed to update MISP event. Check logs for more details."), 3
+                return action_result.set_status(
+                    phantom.APP_ERROR, "Failed to update MISP event. Check logs for more details."
+                ), 3
 
         return phantom.APP_SUCCESS, 0
 
@@ -373,7 +398,14 @@ class MispConnector(BaseConnector):
         is_added = False
         is_empty = True
 
-        default_indicator_list = ["source_ips", "dest_ips", "domains", "urls", "dest_emails", "source_emails"]
+        default_indicator_list = [
+            "source_ips",
+            "dest_ips",
+            "domains",
+            "urls",
+            "dest_emails",
+            "source_emails",
+        ]
 
         for i in default_indicator_list:
             val = param.get(i)
@@ -381,7 +413,9 @@ class MispConnector(BaseConnector):
                 is_empty = False
                 indicator_list = phantom.get_list_from_string(val)
 
-                ret_val, cust_error_code = self._add_indicator(indicator_list, action_result, i, param.get("to_ids", False))
+                ret_val, cust_error_code = self._add_indicator(
+                    indicator_list, action_result, i, param.get("to_ids", False)
+                )
 
                 if phantom.is_fail(ret_val):
                     return action_result.get_status()
@@ -394,7 +428,9 @@ class MispConnector(BaseConnector):
                 d = json.loads(json_str)
             except Exception as e:
                 error_message = self._get_error_message_from_exception(e)
-                return action_result.set_status(phantom.APP_ERROR, f"Invalid JSON parameter. {error_message}")
+                return action_result.set_status(
+                    phantom.APP_ERROR, f"Invalid JSON parameter. {error_message}"
+                )
             if not isinstance(d, dict):
                 return action_result.set_status(phantom.APP_ERROR, "Invalid JSON parameter")
             for k, v in d.items():
@@ -404,7 +440,9 @@ class MispConnector(BaseConnector):
                 else:
                     indicator_list = phantom.get_list_from_string(str(v))
 
-                ret_val, cust_error_code = self._add_indicator(indicator_list, action_result, k, param.get("to_ids", False))
+                ret_val, cust_error_code = self._add_indicator(
+                    indicator_list, action_result, k, param.get("to_ids", False)
+                )
 
                 if phantom.is_fail(ret_val):
                     status_message = action_result.get_message()
@@ -451,7 +489,9 @@ class MispConnector(BaseConnector):
 
         if self._event is None:
             try:
-                ret_val, event_id = self._validate_integer(action_result, param.get("event_id"), MISP_INVALID_EVENT_ID)
+                ret_val, event_id = self._validate_integer(
+                    action_result, param.get("event_id"), MISP_INVALID_EVENT_ID
+                )
                 if phantom.is_fail(ret_val):
                     return action_result.get_status()
                 self._event = self._misp.get_event(event=event_id, pythonify=True)
@@ -462,7 +502,9 @@ class MispConnector(BaseConnector):
                         raise Exception
             except Exception as e:
                 error_message = self._get_error_message_from_exception(e)
-                return action_result.set_status(phantom.APP_ERROR, f"Failed to get event for adding attributes:{error_message}")
+                return action_result.set_status(
+                    phantom.APP_ERROR, f"Failed to get event for adding attributes:{error_message}"
+                )
 
         ret_val = self._perform_adds(param, action_result, add_data=True)
 
@@ -475,7 +517,9 @@ class MispConnector(BaseConnector):
             event_dict = json.loads(self._event.to_json())
         except Exception as e:
             error_message = self._get_error_message_from_exception(e)
-            return action_result.set_status(phantom.APP_ERROR, f"Failed to load data of MISP event:{error_message}")
+            return action_result.set_status(
+                phantom.APP_ERROR, f"Failed to load data of MISP event:{error_message}"
+            )
 
         attributes = event_dict.get("Attribute", [])
         for attribute in attributes:
@@ -499,7 +543,9 @@ class MispConnector(BaseConnector):
                         raise Exception(error)
             except Exception as e:
                 error_message = self._get_error_message_from_exception(e)
-                return action_result.set_status(phantom.APP_ERROR, f"Failed to add tags to MISP event:{error_message}")
+                return action_result.set_status(
+                    phantom.APP_ERROR, f"Failed to add tags to MISP event:{error_message}"
+                )
 
         if hasattr(self._event, "id"):
             summary = {}
@@ -508,7 +554,10 @@ class MispConnector(BaseConnector):
                 summary["errors"] = error_message
             action_result.set_summary(summary)
         else:
-            return action_result.set_status(phantom.APP_ERROR, "Failed to get event '{}' for adding attributes".format(param["event_id"]))
+            return action_result.set_status(
+                phantom.APP_ERROR,
+                "Failed to get event '{}' for adding attributes".format(param["event_id"]),
+            )
 
         return action_result.set_status(phantom.APP_SUCCESS)
 
@@ -531,14 +580,18 @@ class MispConnector(BaseConnector):
             if "," in param["event_id"]:
                 query_dict["eventid"] = list()
                 for event_id in phantom.get_list_from_string(param["event_id"]):
-                    ret_val, event_id = self._validate_integer(action_result, event_id, MISP_INVALID_EVENT_ID)
+                    ret_val, event_id = self._validate_integer(
+                        action_result, event_id, MISP_INVALID_EVENT_ID
+                    )
 
                     if phantom.is_fail(ret_val):
                         return action_result.get_status()
 
                     query_dict["eventid"].append(event_id)
             else:
-                ret_val, event_id = self._validate_integer(action_result, param["event_id"], MISP_INVALID_EVENT_ID)
+                ret_val, event_id = self._validate_integer(
+                    action_result, param["event_id"], MISP_INVALID_EVENT_ID
+                )
 
                 if phantom.is_fail(ret_val):
                     return action_result.get_status()
@@ -552,21 +605,31 @@ class MispConnector(BaseConnector):
                 other = json.loads(param["other"])
             except Exception as e:
                 error_message = self._get_error_message_from_exception(e)
-                return action_result.set_status(phantom.APP_ERROR, f"Unable to parse JSON object{error_message}")
+                return action_result.set_status(
+                    phantom.APP_ERROR, f"Unable to parse JSON object{error_message}"
+                )
 
             if not isinstance(other, dict):
-                return action_result.set_status(phantom.APP_ERROR, "Invalid JSON in 'other' action parameter")
+                return action_result.set_status(
+                    phantom.APP_ERROR, "Invalid JSON in 'other' action parameter"
+                )
 
             query_dict.update(other)
 
         max_results = param.get("max_results", 10)
         try:
             if not float(max_results).is_integer():
-                return action_result.set_status(phantom.APP_ERROR, MISP_INVALID_INT_ERR.format(msg="", param=MISP_INVALID_MAX_RESULT))
+                return action_result.set_status(
+                    phantom.APP_ERROR,
+                    MISP_INVALID_INT_ERR.format(msg="", param=MISP_INVALID_MAX_RESULT),
+                )
 
             max_results = int(max_results)
         except Exception:
-            return action_result.set_status(phantom.APP_ERROR, MISP_INVALID_INT_ERR.format(msg="", param=MISP_INVALID_MAX_RESULT))
+            return action_result.set_status(
+                phantom.APP_ERROR,
+                MISP_INVALID_INT_ERR.format(msg="", param=MISP_INVALID_MAX_RESULT),
+            )
 
         if max_results == 0:
             return action_result.set_status(
@@ -629,25 +692,37 @@ class MispConnector(BaseConnector):
             for obj in objects:
                 for attrib in obj.Attribute:
                     if attrib.malware_binary:
-                        file_name = os.path.basename(attrib.malware_filename or "") or "malware_sample"
+                        file_name = (
+                            os.path.basename(attrib.malware_filename or "") or "malware_sample"
+                        )
                         file_contents = attrib.malware_binary.read()
                         if hasattr(Vault, "get_vault_tmp_dir"):
-                            Vault.create_attachment(file_contents, self.get_container_id(), file_name=file_name)
+                            Vault.create_attachment(
+                                file_contents, self.get_container_id(), file_name=file_name
+                            )
                         else:
                             file_path = f"/vault/tmp/{file_name}"
                             with open(file_path, "wb") as fp:
                                 fp.write(file_contents)
-                                ph_rules.vault_add(container=self.get_container_id(), file_location=file_path, file_name=file_name)
+                                ph_rules.vault_add(
+                                    container=self.get_container_id(),
+                                    file_location=file_path,
+                                    file_name=file_name,
+                                )
         except Exception as e:
             error_message = self._get_error_message_from_exception(e)
-            return action_result.set_status(phantom.APP_ERROR, f"Failed to download malware samples: {error_message}")
+            return action_result.set_status(
+                phantom.APP_ERROR, f"Failed to download malware samples: {error_message}"
+            )
 
         return phantom.APP_SUCCESS
 
     def _get_event(self, param):
         self.save_progress(f"In action handler for: {self.get_action_identifier()}")
         action_result = self.add_action_result(ActionResult(dict(param)))
-        ret_val, event_id = self._validate_integer(action_result, param.get("event_id"), MISP_INVALID_EVENT_ID)
+        ret_val, event_id = self._validate_integer(
+            action_result, param.get("event_id"), MISP_INVALID_EVENT_ID
+        )
         if phantom.is_fail(ret_val):
             return action_result.get_status()
 
@@ -658,14 +733,19 @@ class MispConnector(BaseConnector):
                 if isinstance(self._event, dict):
                     errors = self._event.get("errors", "")
                     if isinstance(errors, tuple) and errors[0] == 404:
-                        return action_result.set_status(phantom.APP_ERROR, f"Failed to get event for getting attachment:{errors}")
+                        return action_result.set_status(
+                            phantom.APP_ERROR,
+                            f"Failed to get event for getting attachment:{errors}",
+                        )
                     else:
                         raise Exception(errors)
                 else:
                     raise Exception
         except Exception as e:
             error_message = self._get_error_message_from_exception(e)
-            return action_result.set_status(phantom.APP_ERROR, f"Failed to get event for getting attachment:{error_message}")
+            return action_result.set_status(
+                phantom.APP_ERROR, f"Failed to get event for getting attachment:{error_message}"
+            )
 
         query_dict = {}
         query_dict["eventid"] = event_id
@@ -711,7 +791,9 @@ class MispConnector(BaseConnector):
             resp_json = r.json()
         except Exception as e:
             error_message = self._get_error_message_from_exception(e)
-            return action_result.set_status(phantom.APP_ERROR, f"Unable to parse response as JSON {error_message}"), None
+            return action_result.set_status(
+                phantom.APP_ERROR, f"Unable to parse response as JSON {error_message}"
+            ), None
 
         if 200 <= r.status_code < 205:
             return phantom.APP_SUCCESS, resp_json
@@ -719,7 +801,10 @@ class MispConnector(BaseConnector):
         action_result.add_data(resp_json)
         message = r.text.replace("{", "{{").replace("}", "}}")
         return (
-            action_result.set_status(phantom.APP_ERROR, f"Error from server, Status Code: {r.status_code} data returned: {message}"),
+            action_result.set_status(
+                phantom.APP_ERROR,
+                f"Error from server, Status Code: {r.status_code} data returned: {message}",
+            ),
             resp_json,
         )
 
@@ -768,7 +853,9 @@ class MispConnector(BaseConnector):
             r = request_func(url, params=params, json=json, headers=headers, verify=self._verify)
         except Exception as e:
             error_message = self._get_error_message_from_exception(e)
-            return result.set_status(phantom.APP_ERROR, f"REST API to server failed: {error_message}"), None
+            return result.set_status(
+                phantom.APP_ERROR, f"REST API to server failed: {error_message}"
+            ), None
 
         return self._process_response(r, result)
 
