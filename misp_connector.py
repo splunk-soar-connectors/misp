@@ -31,7 +31,7 @@ from phantom.vault import Vault
 from pymisp import MISPEvent, PyMISP
 
 # Imports local to this App
-from misp_consts import *
+import misp_consts as consts
 
 
 # This patching is required because the PyMISP API sets the verify flag as a
@@ -85,23 +85,24 @@ class MispConnector(BaseConnector):
             try:
                 if not float(parameter).is_integer():
                     return action_result.set_status(
-                        phantom.APP_ERROR, MISP_INVALID_INT_ERR.format(msg="", param=key)
+                        phantom.APP_ERROR, consts.MISP_INVALID_INT_ERR.format(msg="", param=key)
                     ), None
 
                 parameter = int(parameter)
             except Exception:
                 return action_result.set_status(
-                    phantom.APP_ERROR, MISP_INVALID_INT_ERR.format(msg="", param=key)
+                    phantom.APP_ERROR, consts.MISP_INVALID_INT_ERR.format(msg="", param=key)
                 ), None
 
             if parameter < 0:
                 return action_result.set_status(
-                    phantom.APP_ERROR, MISP_INVALID_INT_ERR.format(msg="non-negative", param=key)
+                    phantom.APP_ERROR,
+                    consts.MISP_INVALID_INT_ERR.format(msg="non-negative", param=key),
                 ), None
             if not allow_zero and parameter == 0:
                 return action_result.set_status(
                     phantom.APP_ERROR,
-                    MISP_INVALID_INT_ERR.format(msg="non-zero positive", param=key),
+                    consts.MISP_INVALID_INT_ERR.format(msg="non-zero positive", param=key),
                 ), None
 
         return phantom.APP_SUCCESS, parameter
@@ -112,7 +113,7 @@ class MispConnector(BaseConnector):
         :return: error message
         """
         error_code = None
-        error_message = MISP_ERR_MSG_UNAVAILABLE
+        error_message = consts.MISP_ERR_MSG_UNAVAILABLE
 
         try:
             if hasattr(e, "args"):
@@ -490,7 +491,7 @@ class MispConnector(BaseConnector):
         if self._event is None:
             try:
                 ret_val, event_id = self._validate_integer(
-                    action_result, param.get("event_id"), MISP_INVALID_EVENT_ID
+                    action_result, param.get("event_id"), consts.MISP_INVALID_EVENT_ID
                 )
                 if phantom.is_fail(ret_val):
                     return action_result.get_status()
@@ -581,7 +582,7 @@ class MispConnector(BaseConnector):
                 query_dict["eventid"] = list()
                 for event_id in phantom.get_list_from_string(param["event_id"]):
                     ret_val, event_id = self._validate_integer(
-                        action_result, event_id, MISP_INVALID_EVENT_ID
+                        action_result, event_id, consts.MISP_INVALID_EVENT_ID
                     )
 
                     if phantom.is_fail(ret_val):
@@ -590,7 +591,7 @@ class MispConnector(BaseConnector):
                     query_dict["eventid"].append(event_id)
             else:
                 ret_val, event_id = self._validate_integer(
-                    action_result, param["event_id"], MISP_INVALID_EVENT_ID
+                    action_result, param["event_id"], consts.MISP_INVALID_EVENT_ID
                 )
 
                 if phantom.is_fail(ret_val):
@@ -621,14 +622,16 @@ class MispConnector(BaseConnector):
             if not float(max_results).is_integer():
                 return action_result.set_status(
                     phantom.APP_ERROR,
-                    MISP_INVALID_INT_ERR.format(msg="", param=MISP_INVALID_MAX_RESULT),
+                    consts.MISP_INVALID_INT_ERR.format(
+                        msg="", param=consts.MISP_INVALID_MAX_RESULT
+                    ),
                 )
 
             max_results = int(max_results)
         except Exception:
             return action_result.set_status(
                 phantom.APP_ERROR,
-                MISP_INVALID_INT_ERR.format(msg="", param=MISP_INVALID_MAX_RESULT),
+                consts.MISP_INVALID_INT_ERR.format(msg="", param=consts.MISP_INVALID_MAX_RESULT),
             )
 
         if max_results == 0:
@@ -721,7 +724,7 @@ class MispConnector(BaseConnector):
         self.save_progress(f"In action handler for: {self.get_action_identifier()}")
         action_result = self.add_action_result(ActionResult(dict(param)))
         ret_val, event_id = self._validate_integer(
-            action_result, param.get("event_id"), MISP_INVALID_EVENT_ID
+            action_result, param.get("event_id"), consts.MISP_INVALID_EVENT_ID
         )
         if phantom.is_fail(ret_val):
             return action_result.get_status()
