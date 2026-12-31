@@ -205,9 +205,8 @@ class MispConnector(BaseConnector):
             elif inc_type == "domain":
                 if not ph_utils.is_domain(inc.strip()):
                     return False
-            elif inc_type == "url":
-                if not ph_utils.is_url(inc.strip()):
-                    return False
+            elif inc_type == "url" and (not ph_utils.is_url(inc.strip())):
+                return False
         return True
 
     def initialize(self):
