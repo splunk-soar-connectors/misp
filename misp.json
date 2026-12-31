@@ -12,9 +12,9 @@
     "product_vendor": "MISP",
     "product_name": "MISP",
     "product_version_regex": ".*",
-    "min_phantom_version": "6.3.0",
+    "min_phantom_version": "7.0.0",
     "fips_compliant": true,
-    "python_version": "3.9, 3.13",
+    "python_version": "3.13",
     "latest_tested_versions": [
         "On-prem, Version 2.4.140"
     ],
@@ -2336,23 +2336,6 @@
             "versions": "EQ(*)"
         }
     ],
-    "pip39_dependencies": {
-        "wheel": [
-            {
-                "module": "deprecated",
-                "input_file": "wheels/shared/deprecated-1.3.1-py2.py3-none-any.whl"
-            },
-            {
-                "module": "pymisp",
-                "input_file": "wheels/py3/pymisp-2.5.17.3-py3-none-any.whl"
-            },
-            {
-                "module": "wrapt",
-                "input_file": "wheels/py39/wrapt-2.2.2-cp39-cp39-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl",
-                "input_file_aarch64": "wheels/py39/wrapt-2.2.2-cp39-cp39-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl"
-            }
-        ]
-    },
     "pip313_dependencies": {
         "wheel": [
             {

@@ -4,7 +4,7 @@ Publisher: Splunk <br>
 Connector Version: 3.1.1 <br>
 Product Vendor: MISP <br>
 Product Name: MISP <br>
-Minimum Product Version: 6.3.0
+Minimum Product Version: 7.0.0
 
 Take action with Malware Information Sharing Platform
 
