@@ -1,4 +1,4 @@
-# File: misp_connector.py
+# This source file is misp_connector.py.
 #
 # Copyright (c) 2017-2026 Splunk Inc.
 #
@@ -829,7 +829,6 @@ class MispConnector(BaseConnector):
 
         # it's not an html or json, handle if it is a successful empty response
         # if (200 <= r.status_code < 205) and (not r.text):
-        #   return self._process_empty_response(r, action_result)
 
         # everything else is actually an error at this point
         message = "Can't process response from server. Status Code: {} Data from server: {}".format(

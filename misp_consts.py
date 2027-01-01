@@ -1,4 +1,4 @@
-# File: misp_consts.py
+# This source file is misp_consts.py.
 #
 # Copyright (c) 2017-2026 Splunk Inc.
 #
